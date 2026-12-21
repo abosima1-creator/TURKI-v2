@@ -619,21 +619,16 @@
               const q = await res.json();
               if (typeof q.c === 'number' && q.c > 0) {
                 okCount++;
-                const sym = String(row.symbol || '').trim().toUpperCase();
-                const liveTime = q.t ? new Date(q.t * 1000).toLocaleTimeString('ar-SA') : '';
                 const updated = {
                   ...row,
-                  symbol: sym,
                   market: 'US',
                   price: Number(q.c.toFixed(2)),
                   change_pct: typeof q.dp === 'number' ? Number(q.dp.toFixed(2)) : (row.change_pct || 0),
-                  is_live: true,
-                  live_time: liveTime
+                  is_live: true
                 };
-                const idx = data.US.findIndex(x => String(x.symbol || '').trim().toUpperCase() === sym);
+                const idx = data.US.findIndex(x => x.symbol === row.symbol);
                 if (idx >= 0) data.US[idx] = { ...data.US[idx], ...updated };
                 else data.US.push(updated);
-                console.log('[LIVE]', sym, updated.price, liveTime);
               }
             } catch (_) {
               lastErr = 'Network/CORS';
@@ -754,7 +749,7 @@
           ? `<span class="tag tag-filtered" title="${(r.filter_reasons || []).join('، ')}">مستبعد</span>`
           : '';
         const tags = filteredBadge + (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
-        const liveDot = r.is_live ? `<span class="live-dot" title="آخر تحديث Finnhub: ${r.live_time || ''}">● مباشر</span>` : '';
+        const liveDot = r.is_live ? '<span class="live-dot">● مباشر</span>' : '';
         const safeName = (r.name_ar || r.symbol).replace(/'/g, '');
         const tcBtn = market === 'SA'
           ? `<button class="tc-btn sm-btn" onclick="event.stopPropagation(); openInTickerChart('${r.symbol}')">تكرتشارت</button>`
