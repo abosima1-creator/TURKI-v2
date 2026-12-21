@@ -753,7 +753,10 @@
         const filteredBadge = st === 'FILTERED'
           ? `<span class="tag tag-filtered" title="${(r.filter_reasons || []).join('، ')}">مستبعد</span>`
           : '';
-        const tags = filteredBadge + (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
+        const prioBadge = r.high_priority
+          ? `<span class="tag" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.45);">أولوية عالية</span>`
+          : '';
+        const tags = filteredBadge + prioBadge + (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
         const liveDot = r.is_live ? `<span class="live-dot" title="آخر تحديث Finnhub: ${r.live_time || ''}">● مباشر</span>` : '';
         const safeName = (r.name_ar || r.symbol).replace(/'/g, '');
         const tcBtn = market === 'SA'

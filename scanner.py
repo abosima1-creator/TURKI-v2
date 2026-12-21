@@ -193,7 +193,7 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
         tags.append("زخم ماكد+RSI")
 
     vol_trend = float(vol.iloc[-3:].mean()) / max(float(vol.iloc[-15:-3].mean()), 1.0)
-    if vol_trend >= 1.25 and last_c > float(close.iloc[-6]):
+    if vol_trend >= 1.25 and last_c > float(close.iloc[-6]) and last_c > last_e and close_pos >= 0.5:
         tags.append("تجميع سيولة")
 
     return tags or ["مراقبة عامة"]
@@ -271,6 +271,11 @@ def analyze_symbol(symbol: str, market: str):
         strategies = detect_strategies(close, high, low, vol, rvol, rsi, macd_hist)
         tf, candles, mtf_bias = fetch_candles_and_mtf(symbol)
         mtf_bonus = 6.0 if mtf_bias == "ALIGNED_BULL" else (-4.0 if mtf_bias == "ALIGNED_BEAR" else 0.0)
+        high_priority = (
+            mtf_bias == "ALIGNED_BULL"
+            and rvol >= 1.2
+            and ("اختراق VSA/SOS" in strategies or "ارتداد EMA21" in strategies)
+        )
 
         liq_factor = min(np.log10(max(avg_turnover, 1.0)) - 5.0, 4.0)
         overext_penalty = max(ema21_dist_pct - 12.0, 0.0) * 0.8
@@ -318,6 +323,7 @@ def analyze_symbol(symbol: str, market: str):
             "trend": trend,
             "mtf_bias": mtf_bias,
             "strategies": strategies,
+            "high_priority": bool(high_priority),
             "timeframe": tf,
             "scalp_liquidity_score": score,
         }
