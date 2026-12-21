@@ -34,6 +34,25 @@
     button.tc-btn { background: #0f766e; border-color: #14b8a6; color: #fff; font-weight: 600; }
     button.sm-btn { padding: 4px 8px; font-size: 0.78rem; border-radius: 6px; margin-left: 4px; }
     input { cursor: text; min-width: 220px; }
+
+    .add-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 12px; font-size: 0.85rem;
+    }
+    .add-bar input { min-width: 170px; padding: 6px 10px; font-size: 0.85rem; }
+    .custom-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(56,189,248,0.14); color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.35); border-radius: 999px;
+      padding: 2px 9px; font-size: 0.78rem;
+    }
+    .custom-chip button {
+      background: transparent; border: none; color: var(--text);
+      padding: 0 2px; font-size: 0.85rem; cursor: pointer;
+    }
+    .custom-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
     .live-bar {
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
@@ -102,6 +121,15 @@
       <button onclick="saveFinnhubKey()">حفظ وتشغيل</button>
       <button onclick="clearFinnhubKey()">إيقاف</button>
       <span class="meta" id="liveStatus">غير مفعّل (السوق السعودي يُفتح لحظياً عبر تكرتشارت)</span>
+    </div>
+
+    <div class="add-bar">
+      <span><strong>إضافة سهم للقائمة:</strong></span>
+      <input type="text" id="addSymInput" placeholder="الرمز (مثال: 2380 أو ARM)" />
+      <input type="text" id="addNameInput" placeholder="الاسم العربي (اختياري)" />
+      <button onclick="addCustomStock()">إضافة للسوق الحالي</button>
+      <button onclick="exportWatchlistTxt()">تصدير watchlist.txt</button>
+      <div class="custom-list" id="customChips"></div>
     </div>
 
     <div class="controls">
@@ -204,6 +232,127 @@
     };
 
 
+
+    window.customStocks = {
+      keySA: 'TURKI_CUSTOM_SA',
+      keyUS: 'TURKI_CUSTOM_US',
+      SA: JSON.parse(localStorage.getItem('TURKI_CUSTOM_SA') || '[]'),
+      US: JSON.parse(localStorage.getItem('TURKI_CUSTOM_US') || '[]')
+    };
+
+    function getCustomList(market) {
+      return market === 'SA' ? window.customStocks.SA : window.customStocks.US;
+    }
+
+    function saveCustomList(market) {
+      const key = market === 'SA' ? window.customStocks.keySA : window.customStocks.keyUS;
+      localStorage.setItem(key, JSON.stringify(getCustomList(market)));
+      renderCustomChips();
+    }
+
+    function normalizeSymbol(raw, market) {
+      let s = (raw || '').trim().toUpperCase().replace('.SR', '');
+      if (market === 'SA') s = s.replace(/[^0-9]/g, '');
+      else s = s.replace(/[^A-Z0-9.-]/g, '');
+      return s;
+    }
+
+    function addCustomStock() {
+      const market = window.appState.market;
+      const symInp = document.getElementById('addSymInput');
+      const nameInp = document.getElementById('addNameInput');
+      const sym = normalizeSymbol(symInp.value, market);
+      if (!sym) return;
+
+      const list = getCustomList(market);
+      const nameAr = (nameInp.value || '').trim() || sym;
+      const existing = list.find(x => x.symbol === sym);
+      if (existing) {
+        existing.name_ar = nameAr;
+      } else {
+        list.push({ symbol: sym, name_ar: nameAr });
+      }
+      saveCustomList(market);
+      symInp.value = '';
+      nameInp.value = '';
+      renderTable();
+    }
+
+    function removeCustomStock(symbol, market) {
+      const key = market === 'SA' ? window.customStocks.keySA : window.customStocks.keyUS;
+      const filtered = getCustomList(market).filter(x => x.symbol !== symbol);
+      if (market === 'SA') window.customStocks.SA = filtered;
+      else window.customStocks.US = filtered;
+      localStorage.setItem(key, JSON.stringify(filtered));
+      renderCustomChips();
+      renderTable();
+    }
+
+    function renderCustomChips() {
+      const wrap = document.getElementById('customChips');
+      if (!wrap) return;
+      const market = window.appState.market;
+      const list = getCustomList(market);
+      if (!list.length) {
+        wrap.innerHTML = '<span class="meta">لا توجد أسهم مضافة يدوياً في هذا السوق</span>';
+        return;
+      }
+      wrap.innerHTML = list.map(item => `
+        <span class="custom-chip">
+          ${item.symbol}${item.name_ar && item.name_ar !== item.symbol ? ' — ' + item.name_ar : ''}
+          <button title="حذف" onclick="removeCustomStock('${item.symbol}', '${market}')">×</button>
+        </span>
+      `).join('');
+    }
+
+    function exportWatchlistTxt() {
+      const saLines = (window.customStocks.SA || []).map(x => `${x.symbol}.SR`);
+      const usLines = (window.customStocks.US || []).map(x => x.symbol);
+      const content = [
+        '# أسهم سعودية مضافة من الواجهة',
+        ...saLines,
+        '',
+        '# أسهم أمريكية مضافة من الواجهة',
+        ...usLines
+      ].join('\n') + '\n';
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'watchlist.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function mergeCustomRows(market, baseRows) {
+      const map = new Map();
+      (baseRows || []).forEach(r => map.set(r.symbol, r));
+      (getCustomList(market) || []).forEach(c => {
+        if (!map.has(c.symbol)) {
+          map.set(c.symbol, {
+            symbol: c.symbol,
+            name_ar: c.name_ar || c.symbol,
+            market,
+            status: 'CUSTOM_LOCAL',
+            filter_reasons: ['مضاف يدوياً من الواجهة'],
+            price: '-',
+            change_pct: 0,
+            rvol: 0,
+            weighted_roc: 0,
+            rs_rank: '-',
+            rsi: '-',
+            ema21: '-',
+            ema21_dist_pct: 0,
+            mtf_bias: 'MIXED',
+            strategies: ['قائمة مخصصة'],
+            trend: 'WATCH',
+            scalp_liquidity_score: 0
+          });
+        }
+      });
+      return [...map.values()];
+    }
+
     window.favState = {
       onlyFav: false,
       keySA: 'TURKI_FAVS_SA',
@@ -220,6 +369,7 @@
       const key = market === 'SA' ? window.favState.keySA : window.favState.keyUS;
       localStorage.setItem(key, JSON.stringify([...getFavSet(market)]));
       updateFavCountUI();
+    renderCustomChips();
     }
 
     function toggleFav(symbol, market) {
@@ -383,6 +533,7 @@
       document.getElementById('btnSA').classList.toggle('active', m === 'SA');
       document.getElementById('btnUS').classList.toggle('active', m === 'US');
       updateFavCountUI();
+      renderCustomChips();
       renderTable();
       if (m === 'US') refreshLiveUSQuotes();
     }
@@ -432,7 +583,8 @@
       const strat = document.getElementById('strategyFilter').value;
 
       const favSet = getFavSet(market);
-      const rows = (data[market] || []).filter(r => {
+      const combined = mergeCustomRows(market, data[market] || []);
+      const rows = combined.filter(r => {
         if (window.favState.onlyFav && !favSet.has(r.symbol)) return false;
         const hay = `${r.symbol} ${r.name_ar || ''}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
