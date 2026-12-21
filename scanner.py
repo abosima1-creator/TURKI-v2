@@ -1,7 +1,8 @@
 """
-TURKI-v2 Strong Scanner:
+TURKI-v2 Alert Scanner:
 - US & Saudi (TADAWUL) momentum, liquidity, VSA/SOS, EMA21 & RS strategies
 - Regime & MTF (15m/1h) confirmation + EMA21 distance % + liquidity-weighted score
+- Keeps filtered/below-threshold watchlist stocks under `status: "FILTERED"` instead of dropping them silently
 - Arabic names & symbols support
 - Exports signals.json + intraday/daily candle files under chart_data/
 """
@@ -176,7 +177,6 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     rng = max(float(high.iloc[-1]) - float(low.iloc[-1]), 1e-6)
     close_pos = (last_c - float(low.iloc[-1])) / rng
 
-    # 1. Conditional EMA21 Pullback Bounce (stays above EMA21, upper half close, no prior low break)
     if (
         float(low.iloc[-1]) <= last_e * 1.015
         and last_c > last_e
@@ -185,16 +185,13 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     ):
         tags.append("ارتداد EMA21")
 
-    # 2. Confirmed VSA / SOS (RVOL >= 1.35 + breaks 3-5 bar high + strong close)
     prior_high = float(high.iloc[-5:-1].max()) if len(high) >= 6 else float(close.iloc[-2])
     if rvol >= 1.35 and close_pos >= 0.65 and last_c > prior_high:
         tags.append("اختراق VSA/SOS")
 
-    # 3. Momentum RSI + MACD
     if 52 <= rsi <= 78 and float(macd_hist.iloc[-1]) > 0 and float(macd_hist.iloc[-1]) >= float(macd_hist.iloc[-2]):
         tags.append("زخم ماكد+RSI")
 
-    # 4. Volume Accumulation
     vol_trend = float(vol.iloc[-3:].mean()) / max(float(vol.iloc[-15:-3].mean()), 1.0)
     if vol_trend >= 1.25 and last_c > float(close.iloc[-6]):
         tags.append("تجميع سيولة")
@@ -205,7 +202,7 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
 def analyze_symbol(symbol: str, market: str):
     try:
         df = yf.download(symbol, period="6mo", interval="1d", progress=False, auto_adjust=True)
-        if df is None or df.empty or len(df) < 40:
+        if df is None or df.empty or len(df) < 30:
             return None
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
@@ -215,7 +212,7 @@ def analyze_symbol(symbol: str, market: str):
         low = df["Low"].reindex(close.index).ffill()
         vol = df["Volume"].reindex(close.index).fillna(0)
 
-        if len(close) < 40 or len(vol) < 20:
+        if len(close) < 30 or len(vol) < 20:
             return None
 
         last_price = float(close.iloc[-1])
@@ -227,8 +224,17 @@ def analyze_symbol(symbol: str, market: str):
         min_liq = MIN_DOLLAR_VOL_US if market == "US" else MIN_SAR_VOL_SA
 
         avg_turnover = avg_vol_20 * last_price
-        if last_price < min_p or avg_vol_20 < min_v or avg_turnover < min_liq:
-            return None
+        is_filtered = False
+        filter_reasons = []
+        if last_price < min_p:
+            is_filtered = True
+            filter_reasons.append("سعر منخفض")
+        if avg_vol_20 < min_v:
+            is_filtered = True
+            filter_reasons.append("حجم منخفض")
+        if avg_turnover < min_liq:
+            is_filtered = True
+            filter_reasons.append("سيولة منخفضة")
 
         rvol = last_vol / avg_vol_20 if avg_vol_20 > 0 else 0.0
         roc_5 = ((last_price / float(close.iloc[-6])) - 1.0) * 100.0
@@ -237,7 +243,8 @@ def analyze_symbol(symbol: str, market: str):
         weighted_roc = 0.5 * roc_5 + 0.3 * roc_10 + 0.2 * roc_20
 
         if abs(weighted_roc) > MAX_ABS_ROC_PCT:
-            return None
+            is_filtered = True
+            filter_reasons.append("تذبذب حاد")
 
         rsi = float(compute_rsi(close).iloc[-1])
         macd, macd_sig, macd_hist = compute_macd(close)
@@ -247,12 +254,10 @@ def analyze_symbol(symbol: str, market: str):
         ema50 = float(ema50_series.iloc[-1])
         ema21_dist_pct = ((last_price - ema21) / ema21) * 100.0 if ema21 > 0 else 0.0
 
-        # Upper-wick & gap penalty to reduce traps
         rng = max(float(high.iloc[-1]) - float(low.iloc[-1]), 1e-6)
         upper_wick_ratio = (float(high.iloc[-1]) - max(last_price, float(df["Open"].reindex(close.index).ffill().iloc[-1]))) / rng
         wick_penalty = 8.0 if upper_wick_ratio > 0.45 else 0.0
 
-        # Market regime classification
         if last_price > ema21 and ema21 >= ema50 and float(macd_hist.iloc[-1]) > 0:
             trend = "BULL"
             regime_bonus = 18.0
@@ -267,7 +272,6 @@ def analyze_symbol(symbol: str, market: str):
         tf, candles, mtf_bias = fetch_candles_and_mtf(symbol)
         mtf_bonus = 6.0 if mtf_bias == "ALIGNED_BULL" else (-4.0 if mtf_bias == "ALIGNED_BEAR" else 0.0)
 
-        # Liquidity-weighted & overextension-aware score
         liq_factor = min(np.log10(max(avg_turnover, 1.0)) - 5.0, 4.0)
         overext_penalty = max(ema21_dist_pct - 12.0, 0.0) * 0.8
 
@@ -298,6 +302,8 @@ def analyze_symbol(symbol: str, market: str):
             "name_ar": ar_name,
             "yf_symbol": symbol,
             "market": market,
+            "status": "FILTERED" if is_filtered else "ACTIVE",
+            "filter_reasons": filter_reasons,
             "data_mode": "daily_plus_intraday",
             "price": round(last_price, 2),
             "change_pct": round(((last_price / float(close.iloc[-2])) - 1.0) * 100.0, 2),
@@ -324,8 +330,8 @@ def main():
     us_items = [r for s in us_list if (r := analyze_symbol(s, "US")) is not None]
     sa_items = [r for s in sa_list if (r := analyze_symbol(s, "SA")) is not None]
 
-    us_items.sort(key=lambda x: x["scalp_liquidity_score"], reverse=True)
-    sa_items.sort(key=lambda x: x["scalp_liquidity_score"], reverse=True)
+    us_items.sort(key=lambda x: (x["status"] == "ACTIVE", x["scalp_liquidity_score"]), reverse=True)
+    sa_items.sort(key=lambda x: (x["status"] == "ACTIVE", x["scalp_liquidity_score"]), reverse=True)
 
     for items in (us_items, sa_items):
         n = len(items)

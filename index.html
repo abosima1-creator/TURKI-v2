@@ -53,6 +53,7 @@
     tbody tr:hover { background: #1c2c46; }
     .stock-name { display: block; font-size: 0.78rem; color: var(--muted); }
     .tag { display: inline-block; background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; margin-left: 4px; }
+    .tag-filtered { background: rgba(245,158,11,0.14); color: var(--watch); border-color: rgba(245,158,11,0.35); }
     .mtf { font-size: 0.74rem; padding: 2px 6px; border-radius: 6px; font-weight: 600; }
     .mtf-bull { background: rgba(34,197,94,0.16); color: var(--bull); }
     .mtf-bear { background: rgba(239,68,68,0.16); color: var(--bear); }
@@ -63,6 +64,10 @@
     .badge.BEAR { background: rgba(239,68,68,0.18); color: var(--bear); }
     .pos { color: var(--bull); }
     .neg { color: var(--bear); }
+    .quick-open {
+      background: #101929; border: 1px dashed var(--border); border-radius: 10px;
+      padding: 14px; text-align: center; margin-top: 10px; display: none;
+    }
     .chart-panel {
       margin-top: 16px; background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 14px; display: none;
@@ -81,6 +86,7 @@
       <div class="controls">
         <button id="btnSA" class="active" onclick="setMarket('SA')">السوق السعودي (تداول)</button>
         <button id="btnUS" onclick="setMarket('US')">السوق الأمريكي (US)</button>
+        <button id="btnSoundAlert" onclick="toggleSoundAlerts()">الصوت: متوقف</button>
         <button onclick="loadSignals()">تحديث</button>
       </div>
     </header>
@@ -94,7 +100,12 @@
     </div>
 
     <div class="controls">
-      <input type="text" id="searchInput" placeholder="ابحث بالرمز أو الاسم العربي (مثال: الدريس، 4200، أرامكو)..." oninput="renderTable()" />
+      <input type="text" id="searchInput" placeholder="ابحث بالرمز أو الاسم العربي (مثال: الدريس، 4200، AAPL)..." oninput="renderTable()" />
+      <select id="statusFilter" onchange="renderTable()">
+        <option value="ALL">الكل (النشطة + المستبعدة)</option>
+        <option value="ACTIVE">النشطة فقط (مطابقة للشروط)</option>
+        <option value="FILTERED">المستبعدة من الشروط فقط</option>
+      </select>
       <select id="trendFilter" onchange="renderTable()">
         <option value="ALL">كل الحالات</option>
         <option value="BULL">صاعد (BULL)</option>
@@ -147,6 +158,12 @@
       </table>
     </div>
 
+    <div class="quick-open" id="quickOpenBox">
+      <div class="meta" id="quickOpenMsg" style="margin-bottom:8px;"></div>
+      <button class="tv-btn" id="quickTvBtn">فتح الرمز مباشرة في TradingView</button>
+      <button class="tc-btn" id="quickTcBtn">فتح الرمز مباشرة في تكرتشارت</button>
+    </div>
+
     <section class="chart-panel" id="chartPanel">
       <div class="chart-header">
         <div>
@@ -174,16 +191,77 @@
       timerId: null
     };
 
+    window.soundAlertState = {
+      enabled: localStorage.getItem('TURKI_SOUND_ENABLED') === '1',
+      seenKey: 'TURKI_SEEN_SYMBOLS_V1'
+    };
+
+    function playNewSignalChime() {
+      if (!window.soundAlertState.enabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [660, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.38);
+        });
+      } catch (_) {}
+    }
+
+    function updateSoundButtonUI() {
+      const btn = document.getElementById('btnSoundAlert');
+      if (!btn) return;
+      const on = window.soundAlertState.enabled;
+      btn.textContent = on ? 'الصوت: مفعّل' : 'الصوت: متوقف';
+      btn.classList.toggle('active', on);
+    }
+
+    function toggleSoundAlerts() {
+      window.soundAlertState.enabled = !window.soundAlertState.enabled;
+      localStorage.setItem('TURKI_SOUND_ENABLED', window.soundAlertState.enabled ? '1' : '0');
+      updateSoundButtonUI();
+      if (window.soundAlertState.enabled) playNewSignalChime();
+    }
+
+    function detectAndAlertNewSymbols(data) {
+      const currentSet = new Set([
+        ...(data.SA || []).filter(r => (r.status || 'ACTIVE') === 'ACTIVE').map(r => `SA:${r.symbol}`),
+        ...(data.US || []).filter(r => (r.status || 'ACTIVE') === 'ACTIVE').map(r => `US:${r.symbol}`)
+      ]);
+      const rawPrev = localStorage.getItem(window.soundAlertState.seenKey);
+      if (!rawPrev) {
+        localStorage.setItem(window.soundAlertState.seenKey, JSON.stringify([...currentSet]));
+        return [];
+      }
+      const prevSet = new Set(JSON.parse(rawPrev));
+      const added = [...currentSet].filter(sym => !prevSet.has(sym));
+      localStorage.setItem(window.soundAlertState.seenKey, JSON.stringify([...currentSet]));
+      if (added.length > 0) playNewSignalChime();
+      return added;
+    }
+
     function openInTradingView(symbol, market) {
       if (!symbol) return;
-      const tvSym = market === 'SA' ? `TADAWUL:${symbol}` : symbol;
+      const clean = symbol.toUpperCase().replace('.SR', '');
+      const tvSym = market === 'SA' ? `TADAWUL:${clean}` : clean;
       const url = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}`;
       window.open(url, 'turki_tv_tab');
     }
 
     function openInTickerChart(symbol) {
       if (!symbol) return;
-      const url = `https://www.tickerchart.net/app/ar/stock/${encodeURIComponent(symbol)}`;
+      const clean = symbol.toUpperCase().replace('.SR', '');
+      const url = `https://www.tickerchart.net/app/ar/stock/${encodeURIComponent(clean)}`;
       window.open(url, 'turki_tc_tab');
     }
 
@@ -262,7 +340,10 @@
         const res = await fetch('signals.json?t=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         window.appState.data = await res.json();
-        document.getElementById('updatedAt').textContent = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
+        const added = detectAndAlertNewSymbols(window.appState.data);
+        let msg = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
+        if (added.length > 0) msg += ` • أسهم جديدة: ${added.join(', ')}`;
+        document.getElementById('updatedAt').textContent = msg;
         renderTable();
         startLivePolling();
       } catch (e) {
@@ -285,11 +366,14 @@
 
     function renderTable() {
       const tbody = document.getElementById('signalsBody');
+      const quickBox = document.getElementById('quickOpenBox');
       const data = window.appState.data;
       if (!data) { tbody.innerHTML = ''; return; }
 
       const market = window.appState.market;
-      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const rawQ = (document.getElementById('searchInput').value || '').trim();
+      const q = rawQ.toLowerCase();
+      const statusF = document.getElementById('statusFilter').value;
       const trend = document.getElementById('trendFilter').value;
       const mtf = document.getElementById('mtfFilter').value;
       const minRvol = parseFloat(document.getElementById('rvolFilter').value || '0');
@@ -298,6 +382,8 @@
       const rows = (data[market] || []).filter(r => {
         const hay = `${r.symbol} ${r.name_ar || ''}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
+        const st = r.status || 'ACTIVE';
+        if (statusF !== 'ALL' && st !== statusF) return false;
         if (trend !== 'ALL' && r.trend !== trend) return false;
         if (mtf !== 'ALL' && (r.mtf_bias || 'MIXED') !== mtf) return false;
         if ((r.rvol || 0) < minRvol) return false;
@@ -317,7 +403,11 @@
       `;
 
       tbody.innerHTML = rows.map(r => {
-        const tags = (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
+        const st = r.status || 'ACTIVE';
+        const filteredBadge = st === 'FILTERED'
+          ? `<span class="tag tag-filtered" title="${(r.filter_reasons || []).join('، ')}">مستبعد</span>`
+          : '';
+        const tags = filteredBadge + (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
         const liveDot = r.is_live ? '<span class="live-dot">● مباشر</span>' : '';
         const safeName = (r.name_ar || r.symbol).replace(/'/g, '');
         const tcBtn = market === 'SA'
@@ -345,6 +435,17 @@
           </tr>
         `;
       }).join('');
+
+      if (rows.length === 0 && rawQ.length > 0) {
+        quickBox.style.display = 'block';
+        document.getElementById('quickOpenMsg').textContent = `السهم "${rawQ}" غير موجود في القائمة الحالية — يمكنك فتحه مباشرة في المنصة:`;
+        document.getElementById('quickTvBtn').onclick = () => openInTradingView(rawQ, market);
+        const qTc = document.getElementById('quickTcBtn');
+        qTc.style.display = market === 'SA' ? 'inline-block' : 'none';
+        qTc.onclick = () => openInTickerChart(rawQ);
+      } else {
+        quickBox.style.display = 'none';
+      }
     }
 
     async function openStockChart(symbol, nameAr, market) {
@@ -398,6 +499,7 @@
       document.getElementById('chartPanel').style.display = 'none';
     }
 
+    updateSoundButtonUI();
     updateLiveStatusUI();
     loadSignals();
   </script>

@@ -1,5 +1,5 @@
 """
-TURKI-v2 Strong upgrade.py:
+TURKI-v2 Alert upgrade.py:
 - Shared ATR/structural-aware backtest() engine with 1R partial take-profit / breakeven option
 - Risk governance rules (daily loss cap & max concurrent open-trade guard metadata)
 - Safe paper-trading state initialization

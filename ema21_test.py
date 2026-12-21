@@ -1,5 +1,5 @@
 """
-TURKI-v2 Strong EMA21 Pullback Strategy Test
+TURKI-v2 Alert EMA21 Pullback Strategy Test
 """
 import json
 import os
@@ -27,7 +27,7 @@ def run_test(max_symbols: int = 30):
     with open("signals.json", "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    us_items = data.get("US", [])[:max_symbols]
+    us_items = [x for x in data.get("US", []) if x.get("status", "ACTIVE") == "ACTIVE"][:max_symbols]
     symbols = [x.get("yf_symbol", x["symbol"]) for x in us_items]
 
     all_first_half = []
