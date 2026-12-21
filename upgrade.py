@@ -1,5 +1,5 @@
 """
-TURKI-v2 Pro upgrade.py:
+TURKI-v2 Final upgrade.py:
 - Shared backtest() engine
 - Safe paper-trading state initialization
 """

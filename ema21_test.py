@@ -1,5 +1,5 @@
 """
-TURKI-v2 Pro EMA21 Pullback Strategy Test
+TURKI-v2 Final EMA21 Pullback Strategy Test
 """
 import json
 import os

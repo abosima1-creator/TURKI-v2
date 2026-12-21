@@ -1,6 +1,6 @@
 """
-TURKI-v2 Pro Scanner:
-- US & Saudi (TADAWUL) momentum, liquidity, VSA/VWAP, EMA21 & RS strategies
+TURKI-v2 Final Scanner:
+- US & Saudi (TADAWUL) momentum, liquidity, VSA/SOS, EMA21 & RS strategies
 - Arabic names & symbols support
 - Exports signals.json + intraday/daily candle files under chart_data/
 """
@@ -155,21 +155,17 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     last_c = float(close.iloc[-1])
     last_e = float(ema21.iloc[-1])
 
-    # 1. EMA21 Pullback Bounce
     if float(low.iloc[-1]) <= last_e * 1.01 and last_c > last_e and float(close.iloc[-2]) >= float(ema21.iloc[-2]) * 0.99:
         tags.append("ارتداد EMA21")
 
-    # 2. VSA / SOS (Strong close + RVOL spike)
     rng = max(float(high.iloc[-1]) - float(low.iloc[-1]), 1e-6)
     close_pos = (last_c - float(low.iloc[-1])) / rng
     if rvol >= 1.35 and close_pos >= 0.65 and last_c > float(close.iloc[-2]):
         tags.append("اختراق VSA/SOS")
 
-    # 3. Momentum RSI + MACD
     if rsi >= 55 and float(macd_hist.iloc[-1]) > 0 and float(macd_hist.iloc[-1]) >= float(macd_hist.iloc[-2]):
         tags.append("زخم ماكد+RSI")
 
-    # 4. Volume Accumulation
     vol_trend = float(vol.iloc[-3:].mean()) / max(float(vol.iloc[-15:-3].mean()), 1.0)
     if vol_trend >= 1.25 and last_c > float(close.iloc[-6]):
         tags.append("تجميع سيولة")
@@ -235,11 +231,9 @@ def analyze_symbol(symbol: str, market: str):
         code = symbol.replace(".SR", "") if market == "SA" else symbol
         ar_name = SA_NAMES.get(code, code) if market == "SA" else US_NAMES.get(code, code)
 
-        # Save intraday/daily candle file for live chart modal
         tf, candles = fetch_candles(symbol)
         os.makedirs("chart_data", exist_ok=True)
-        chart_file = f"chart_data/{code}.json"
-        with open(chart_file, "w", encoding="utf-8") as cf:
+        with open(f"chart_data/{code}.json", "w", encoding="utf-8") as cf:
             json.dump({"symbol": code, "name_ar": ar_name, "timeframe": tf, "candles": candles}, cf)
 
         return {

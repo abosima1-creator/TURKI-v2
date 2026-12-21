@@ -19,17 +19,28 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
-    .container { max-width: 1280px; margin: 0 auto; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .container { max-width: 1320px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
     h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
     .meta { font-size: 0.85rem; color: var(--muted); }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
     button, input, select {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 8px 13px; border-radius: 8px; font-size: 0.9rem; cursor: pointer;
     }
+    button:hover { border-color: var(--accent); }
     button.active { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 700; }
+    button.tv-btn { background: #1d4ed8; border-color: #2563eb; color: #fff; font-weight: 600; }
+    button.tc-btn { background: #0f766e; border-color: #14b8a6; color: #fff; font-weight: 600; }
+    button.sm-btn { padding: 4px 8px; font-size: 0.78rem; border-radius: 6px; margin-left: 4px; }
     input { cursor: text; min-width: 220px; }
+    .live-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 14px; font-size: 0.85rem;
+    }
+    .live-bar input { min-width: 240px; padding: 6px 10px; font-size: 0.85rem; }
+    .live-dot { color: var(--bull); font-weight: 700; margin-right: 4px; font-size: 0.75rem; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
     .stat-label { font-size: 0.8rem; color: var(--muted); }
@@ -70,6 +81,14 @@
       </div>
     </header>
 
+    <div class="live-bar" id="liveBar">
+      <span><strong>الأسعار المباشرة (US):</strong></span>
+      <input type="password" id="finnhubKeyInput" placeholder="أدخل مفتاح Finnhub المجاني (يحفظ في متصفحك فقط)..." />
+      <button onclick="saveFinnhubKey()">حفظ وتشغيل</button>
+      <button onclick="clearFinnhubKey()">إيقاف</button>
+      <span class="meta" id="liveStatus">غير مفعّل (السوق السعودي يُفتح لحظياً عبر تكرتشارت)</span>
+    </div>
+
     <div class="controls">
       <input type="text" id="searchInput" placeholder="ابحث بالرمز أو الاسم العربي (مثال: الدريس، 4200، أرامكو)..." oninput="renderTable()" />
       <select id="trendFilter" onchange="renderTable()">
@@ -109,6 +128,7 @@
             <th>الاستراتيجية</th>
             <th>الاتجاه</th>
             <th>السكور</th>
+            <th>فتح مباشر</th>
           </tr>
         </thead>
         <tbody id="signalsBody"></tbody>
@@ -121,20 +141,108 @@
           <strong id="chartTitle">الشارت اللحظي</strong>
           <span class="meta" id="chartMeta"></span>
         </div>
-        <button onclick="closeChart()">إغلاق الشارت</button>
+        <div class="controls" style="margin:0;">
+          <button class="tv-btn" onclick="openInTradingView(window.appState.currentSym, window.appState.currentMarket)">فتح في TradingView</button>
+          <button class="tc-btn" id="btnTickerChart" onclick="openInTickerChart(window.appState.currentSym)">فتح في تكرتشارت</button>
+          <button onclick="closeChart()">إغلاق الشارت</button>
+        </div>
       </div>
       <div id="chartContainer"></div>
     </section>
   </div>
 
   <script>
-    window.appState = { market: 'SA', data: null, chart: null, candleSeries: null };
+    window.appState = {
+      market: 'SA',
+      data: null,
+      chart: null,
+      currentSym: '',
+      currentMarket: 'SA',
+      finnhubKey: localStorage.getItem('FINNHUB_KEY') || '',
+      timerId: null
+    };
+
+    function openInTradingView(symbol, market) {
+      if (!symbol) return;
+      const tvSym = market === 'SA' ? `TADAWUL:${symbol}` : symbol;
+      const url = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}`;
+      window.open(url, 'turki_tv_tab');
+    }
+
+    function openInTickerChart(symbol) {
+      if (!symbol) return;
+      const url = `https://www.tickerchart.net/app/ar/stock/${encodeURIComponent(symbol)}`;
+      window.open(url, 'turki_tc_tab');
+    }
+
+    function updateLiveStatusUI() {
+      const inp = document.getElementById('finnhubKeyInput');
+      const status = document.getElementById('liveStatus');
+      if (inp && window.appState.finnhubKey) inp.value = window.appState.finnhubKey;
+      if (!status) return;
+      if (window.appState.finnhubKey) {
+        status.textContent = 'مفعّل — تحديث السوق الأمريكي كل 20 ثانية';
+        status.style.color = '#22c55e';
+      } else {
+        status.textContent = 'غير مفعّل (السوق السعودي يُفتح لحظياً عبر تكرتشارت)';
+        status.style.color = '#94a3b8';
+      }
+    }
+
+    function saveFinnhubKey() {
+      const val = (document.getElementById('finnhubKeyInput').value || '').trim();
+      window.appState.finnhubKey = val;
+      localStorage.setItem('FINNHUB_KEY', val);
+      updateLiveStatusUI();
+      startLivePolling();
+    }
+
+    function clearFinnhubKey() {
+      window.appState.finnhubKey = '';
+      localStorage.removeItem('FINNHUB_KEY');
+      document.getElementById('finnhubKeyInput').value = '';
+      if (window.appState.timerId) clearInterval(window.appState.timerId);
+      window.appState.timerId = null;
+      updateLiveStatusUI();
+    }
+
+    async function refreshLiveUSQuotes() {
+      if (window.appState.market !== 'US') return;
+      const key = window.appState.finnhubKey;
+      const data = window.appState.data;
+      if (!key || !data || !Array.isArray(data.US)) return;
+
+      const topRows = data.US.slice(0, 15);
+      await Promise.all(topRows.map(async (row) => {
+        try {
+          const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(row.symbol)}&token=${encodeURIComponent(key)}`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const q = await res.json();
+          if (typeof q.c === 'number' && q.c > 0) {
+            row.price = Number(q.c.toFixed(2));
+            if (typeof q.dp === 'number') row.change_pct = Number(q.dp.toFixed(2));
+            row.is_live = true;
+          }
+        } catch (_) {}
+      }));
+
+      renderTable();
+    }
+
+    function startLivePolling() {
+      if (window.appState.timerId) clearInterval(window.appState.timerId);
+      if (!window.appState.finnhubKey) return;
+      refreshLiveUSQuotes();
+      window.appState.timerId = setInterval(refreshLiveUSQuotes, 20000);
+    }
 
     function setMarket(m) {
       window.appState.market = m;
       document.getElementById('btnSA').classList.toggle('active', m === 'SA');
       document.getElementById('btnUS').classList.toggle('active', m === 'US');
       renderTable();
+      if (m === 'US') refreshLiveUSQuotes();
     }
 
     async function loadSignals() {
@@ -142,8 +250,9 @@
         const res = await fetch('signals.json?t=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         window.appState.data = await res.json();
-        document.getElementById('updatedAt').textContent = 'آخر تحديث: ' + (window.appState.data.updated_at || 'غير محدد');
+        document.getElementById('updatedAt').textContent = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
         renderTable();
+        startLivePolling();
       } catch (e) {
         document.getElementById('updatedAt').textContent = 'تعذر تحميل signals.json — شغّل Workflow أولاً.';
       }
@@ -161,12 +270,13 @@
       const data = window.appState.data;
       if (!data) { tbody.innerHTML = ''; return; }
 
+      const market = window.appState.market;
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
       const trend = document.getElementById('trendFilter').value;
       const minRvol = parseFloat(document.getElementById('rvolFilter').value || '0');
       const strat = document.getElementById('strategyFilter').value;
 
-      const rows = (data[window.appState.market] || []).filter(r => {
+      const rows = (data[market] || []).filter(r => {
         const hay = `${r.symbol} ${r.name_ar || ''}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
         if (trend !== 'ALL' && r.trend !== trend) return false;
@@ -186,10 +296,15 @@
 
       tbody.innerHTML = rows.map(r => {
         const tags = (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
+        const liveDot = r.is_live ? '<span class="live-dot">● مباشر</span>' : '';
+        const safeName = (r.name_ar || r.symbol).replace(/'/g, '');
+        const tcBtn = market === 'SA'
+          ? `<button class="tc-btn sm-btn" onclick="event.stopPropagation(); openInTickerChart('${r.symbol}')">تكرتشارت</button>`
+          : '';
         return `
-          <tr onclick="openStockChart('${r.symbol}', '${(r.name_ar || r.symbol).replace(/'/g, '')}')">
+          <tr onclick="openStockChart('${r.symbol}', '${safeName}', '${market}')">
             <td><strong>${r.symbol}</strong><span class="stock-name">${r.name_ar || ''}</span></td>
-            <td dir="ltr">${r.price}</td>
+            <td dir="ltr">${r.price}${liveDot}</td>
             <td>${fmtPct(r.change_pct)}</td>
             <td dir="ltr">${r.rvol}x</td>
             <td>${fmtPct(r.weighted_roc)}</td>
@@ -199,16 +314,26 @@
             <td>${tags}</td>
             <td><span class="badge ${r.trend}">${r.trend}</span></td>
             <td><strong>${r.scalp_liquidity_score}</strong></td>
+            <td>
+              <button class="tv-btn sm-btn" onclick="event.stopPropagation(); openInTradingView('${r.symbol}', '${market}')">TV</button>
+              ${tcBtn}
+            </td>
           </tr>
         `;
       }).join('');
     }
 
-    async function openStockChart(symbol, nameAr) {
+    async function openStockChart(symbol, nameAr, market) {
+      window.appState.currentSym = symbol;
+      window.appState.currentMarket = market || window.appState.market;
+
       const panel = document.getElementById('chartPanel');
       panel.style.display = 'block';
       document.getElementById('chartTitle').textContent = `شارت ${symbol} — ${nameAr}`;
       document.getElementById('chartMeta').textContent = ' جاري التحميل...';
+
+      const tcBtn = document.getElementById('btnTickerChart');
+      if (tcBtn) tcBtn.style.display = window.appState.currentMarket === 'SA' ? 'inline-block' : 'none';
 
       try {
         const res = await fetch(`chart_data/${symbol}.json?t=` + Date.now());
@@ -240,7 +365,7 @@
         }
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (e) {
-        document.getElementById('chartMeta').textContent = ' تعذر تحميل بيانات الشارت.';
+        document.getElementById('chartMeta').textContent = ' تعذر تحميل بيانات الشارت السريع — استخدم أزرار TradingView أو تكرتشارت أعلاه.';
       }
     }
 
@@ -248,6 +373,7 @@
       document.getElementById('chartPanel').style.display = 'none';
     }
 
+    updateLiveStatusUI();
     loadSignals();
   </script>
   <script src="upgrade.js"></script>
