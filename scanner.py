@@ -3,6 +3,7 @@ TURKI-v2 Scanner: US & Saudi (TADAWUL) Momentum & Liquidity Radar
 Outputs signals.json and integrates cleanly with upgrade.py
 """
 import json
+import os
 import sys
 import warnings
 from datetime import datetime, timezone
