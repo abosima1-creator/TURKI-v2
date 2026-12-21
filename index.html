@@ -61,6 +61,31 @@
     .live-bar input { min-width: 240px; padding: 6px 10px; font-size: 0.85rem; }
     .live-dot { color: var(--bull); font-weight: 700; margin-right: 4px; font-size: 0.75rem; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .exec-queue {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 12px; display: none;
+    }
+    .exec-queue-title { font-size: 0.85rem; color: var(--bull); font-weight: 700; margin-bottom: 8px; }
+    .exec-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+    .exec-card {
+      background: #101929; border: 1px solid rgba(34,197,94,0.35); border-radius: 8px;
+      padding: 9px 11px; font-size: 0.82rem; display: flex; flex-direction: column; gap: 5px;
+    }
+    .exec-card-top { display: flex; justify-content: space-between; align-items: center; }
+    .exec-levels { color: var(--muted); font-size: 0.76rem; }
+    .stale-badge { color: var(--watch); font-size: 0.72rem; margin-right: 4px; font-weight: 700; }
+    .drift-badge { color: #38bdf8; font-size: 0.72rem; margin-right: 4px; }
+    .risk-ledger {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;
+      margin-bottom: 14px;
+    }
+    .risk-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; font-size: 0.82rem;
+    }
+    .risk-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 700; }
+    .risk-pass { color: var(--bull); }
+    .risk-hold { color: var(--watch); }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
     .stat-label { font-size: 0.8rem; color: var(--muted); }
     .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
@@ -111,6 +136,7 @@
         <button id="btnSA" class="active" onclick="setMarket('SA')">السوق السعودي (تداول)</button>
         <button id="btnUS" onclick="setMarket('US')">السوق الأمريكي (US)</button>
         <button id="btnSoundAlert" onclick="toggleSoundAlerts()">الصوت: متوقف</button>
+        <button onclick="testSoundAlert()">اختبار الصوت</button>
         <button onclick="loadSignals()">تحديث</button>
       </div>
     </header>
@@ -168,6 +194,13 @@
         <option value="تجميع سيولة">تجميع سيولة</option>
       </select>
     </div>
+
+    <div class="exec-queue" id="execQueueBox">
+      <div class="exec-queue-title">طابور التنفيذ السريع — أعلى الفرص ذات الأولوية العالية</div>
+      <div class="exec-cards" id="execQueueCards"></div>
+    </div>
+
+    <div class="risk-ledger" id="riskLedgerBox"></div>
 
     <div class="stats" id="statsBar"></div>
 
@@ -496,8 +529,32 @@
       window.soundAlertState.enabled = !window.soundAlertState.enabled;
       localStorage.setItem('TURKI_SOUND_ENABLED', window.soundAlertState.enabled ? '1' : '0');
       updateSoundButtonUI();
-    updateFavCountUI();
+      updateFavCountUI();
       if (window.soundAlertState.enabled) playNewSignalChime();
+    }
+
+    function testSoundAlert() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const now = ctx.currentTime;
+        [660, 880, 1046].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.38);
+        });
+      } catch (e) {
+        console.warn('Audio test error:', e);
+      }
     }
 
     function detectAndAlertNewSymbols(data) {
@@ -620,7 +677,11 @@
               if (typeof q.c === 'number' && q.c > 0) {
                 okCount++;
                 const sym = String(row.symbol || '').trim().toUpperCase();
+                const ageSec = q.t ? Math.max(0, Math.floor(Date.now() / 1000 - Number(q.t))) : null;
+                const isStale = ageSec !== null ? ageSec > 900 : false;
                 const liveTime = q.t ? new Date(q.t * 1000).toLocaleTimeString('ar-SA') : '';
+                const basePrice = typeof row.price === 'number' && row.price > 0 ? row.price : null;
+                const driftPct = basePrice ? Number((((q.c - basePrice) / basePrice) * 100).toFixed(2)) : 0;
                 const updated = {
                   ...row,
                   symbol: sym,
@@ -628,7 +689,9 @@
                   price: Number(q.c.toFixed(2)),
                   change_pct: typeof q.dp === 'number' ? Number(q.dp.toFixed(2)) : (row.change_pct || 0),
                   is_live: true,
-                  live_time: liveTime
+                  live_time: liveTime,
+                  live_stale: isStale,
+                  live_drift_pct: driftPct
                 };
                 const idx = data.US.findIndex(x => String(x.symbol || '').trim().toUpperCase() === sym);
                 if (idx >= 0) data.US[idx] = { ...data.US[idx], ...updated };
@@ -687,6 +750,7 @@
         let msg = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
         if (added.length > 0) msg += ` • أسهم جديدة: ${added.join(', ')}`;
         document.getElementById('updatedAt').textContent = msg;
+        loadRiskLedger();
         renderTable();
         startLivePolling();
       } catch (e) {
@@ -741,6 +805,7 @@
       const alignedBull = rows.filter(r => r.mtf_bias === 'ALIGNED_BULL').length;
       const avgRvol = rows.length ? (rows.reduce((a, b) => a + (b.rvol || 0), 0) / rows.length).toFixed(2) : '0.00';
 
+      renderExecutionQueue(combined, market);
       document.getElementById('statsBar').innerHTML = `
         <div class="stat-card"><div class="stat-label">عدد الأسهم المعروضة</div><div class="stat-value">${rows.length}</div></div>
         <div class="stat-card"><div class="stat-label">إشارات BULL</div><div class="stat-value pos">${bullCount}</div></div>
@@ -753,11 +818,23 @@
         const filteredBadge = st === 'FILTERED'
           ? `<span class="tag tag-filtered" title="${(r.filter_reasons || []).join('، ')}">مستبعد</span>`
           : '';
-        const prioBadge = r.high_priority
+        const strats = r.strategies || [];
+        const isHighPrio = Boolean(r.high_priority) || (
+          r.mtf_bias === 'ALIGNED_BULL'
+          && Number(r.rvol || 0) >= 1.2
+          && (strats.includes('اختراق VSA/SOS') || strats.includes('ارتداد EMA21'))
+        );
+        const prioBadge = isHighPrio
           ? `<span class="tag" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.45);">أولوية عالية</span>`
           : '';
         const tags = filteredBadge + prioBadge + (r.strategies || []).slice(0, 2).map(t => `<span class="tag">${t}</span>`).join('');
-        const liveDot = r.is_live ? `<span class="live-dot" title="آخر تحديث Finnhub: ${r.live_time || ''}">● مباشر</span>` : '';
+        const staleBadge = r.live_stale ? `<span class="stale-badge" title="السعر أقدم من 15 دقيقة">متأخر</span>` : '';
+        const driftBadge = (r.is_live && Math.abs(Number(r.live_drift_pct || 0)) >= 2.0)
+          ? `<span class="drift-badge" dir="ltr" title="فارق عن إغلاق الرادار">Δ ${Number(r.live_drift_pct) > 0 ? '+' : ''}${r.live_drift_pct}%</span>`
+          : '';
+        const liveDot = r.is_live
+          ? `<span class="live-dot" title="آخر تحديث Finnhub: ${r.live_time || ''}">● مباشر</span>${staleBadge}${driftBadge}`
+          : '';
         const safeName = (r.name_ar || r.symbol).replace(/'/g, '');
         const tcBtn = market === 'SA'
           ? `<button class="tc-btn sm-btn" onclick="event.stopPropagation(); openInTickerChart('${r.symbol}')">تكرتشارت</button>`
@@ -844,6 +921,79 @@
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (e) {
         document.getElementById('chartMeta').textContent = ' تعذر تحميل بيانات الشارت السريع — استخدم أزرار TradingView أو تكرتشارت أعلاه.';
+      }
+    }
+
+
+    function renderExecutionQueue(rows, market) {
+      const box = document.getElementById('execQueueBox');
+      const cards = document.getElementById('execQueueCards');
+      if (!box || !cards) return;
+      const top = (rows || [])
+        .filter(r => {
+          const strats = r.strategies || [];
+          const hi = Boolean(r.high_priority) || (
+            r.mtf_bias === 'ALIGNED_BULL'
+            && Number(r.rvol || 0) >= 1.2
+            && (strats.includes('اختراق VSA/SOS') || strats.includes('ارتداد EMA21'))
+          );
+          return hi && (r.status || 'ACTIVE') !== 'FILTERED';
+        })
+        .sort((a, b) => Number(b.scalp_liquidity_score || 0) - Number(a.scalp_liquidity_score || 0))
+        .slice(0, 4);
+
+      if (!top.length) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      cards.innerHTML = top.map(r => {
+        const p = Number(r.price || 0);
+        const ema = Number(r.ema21 || 0);
+        const stopRef = ema > 0 ? (ema * 0.985).toFixed(2) : (p * 0.97).toFixed(2);
+        const targetRef = p > 0 ? (p * 1.03).toFixed(2) : '-';
+        return `
+          <div class="exec-card">
+            <div class="exec-card-top">
+              <strong>${r.symbol} <span class="meta">${r.name_ar || ''}</span></strong>
+              <span class="pos" dir="ltr">${p || '-'}</span>
+            </div>
+            <div class="exec-levels" dir="ltr">Stop~ ${stopRef} | Tgt~ ${targetRef} | RVOL ${r.rvol}x</div>
+            <div>
+              <button class="tv-btn sm-btn" onclick="openInTradingView('${r.symbol}', '${market}')">TV</button>
+              <button class="sm-btn" onclick="openStockChart('${r.symbol}', '${(r.name_ar || r.symbol).replace(/'/g, '')}', '${market}')">شارت</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadRiskLedger() {
+      const box = document.getElementById('riskLedgerBox');
+      if (!box) return;
+      try {
+        const res = await fetch('ema21_results.json?t=' + Date.now());
+        if (!res.ok) { box.innerHTML = ''; return; }
+        const r = await res.json();
+        const mkCard = (key, label) => {
+          const m = r[key] || {};
+          const h2 = m.second_half || {};
+          const passed = Boolean(m.passed);
+          return `
+            <div class="risk-card">
+              <div class="risk-card-head">
+                <span>سجل المخاطرة — ${label}</span>
+                <span class="${passed ? 'risk-pass' : 'risk-hold'}">${passed ? 'مجتاز' : 'تحت المراقبة'}</span>
+              </div>
+              <div class="meta" dir="ltr">
+                Symbols: ${m.symbols_tested ?? 0} | H2 Trades: ${h2.trades ?? 0} | H2 AvgR: ${h2.avg_r ?? 0} | t-stat: ${h2.t_stat ?? 0}
+              </div>
+            </div>
+          `;
+        };
+        box.innerHTML = mkCard('SA', 'تداول (SA)') + mkCard('US', 'الأمريكي (US)');
+      } catch (_) {
+        box.innerHTML = '';
       }
     }
 
