@@ -1,4 +1,4 @@
-name: TURKI-v2 Scanner & EMA21 Test
+name: TURKI-v2 Pro Scanner & EMA21 Test
 
 on:
   schedule:
@@ -33,6 +33,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add signals.json ema21_results.json paper_state.json paper_signals.json
-          git diff --staged --quiet || git commit -m "Auto-update scanner data"
+          git add signals.json ema21_results.json paper_state.json paper_signals.json chart_data || true
+          git diff --staged --quiet || git commit -m "Auto-update TURKI-v2 Pro scanner & intraday charts"
           git push
