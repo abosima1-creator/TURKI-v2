@@ -501,22 +501,58 @@
       if (window.appState.market !== 'US') return;
       const key = window.appState.finnhubKey;
       const data = window.appState.data;
-      if (!key || !data || !Array.isArray(data.US)) return;
+      const statusEl = document.getElementById('liveStatus');
+      if (!key || !data) return;
 
-      const topRows = data.US.slice(0, 15);
-      await Promise.all(topRows.map(async (row) => {
-        try {
-          const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(row.symbol)}&token=${encodeURIComponent(key)}`;
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const q = await res.json();
-          if (typeof q.c === 'number' && q.c > 0) {
-            row.price = Number(q.c.toFixed(2));
-            if (typeof q.dp === 'number') row.change_pct = Number(q.dp.toFixed(2));
-            row.is_live = true;
+      data.US = Array.isArray(data.US) ? data.US : [];
+      const merged = mergeCustomRows('US', data.US);
+
+      const favSet = getFavSet('US');
+      const customSet = new Set((window.customStocks?.US || []).map(x => x.symbol));
+      const prioritized = [
+        ...merged.filter(r => favSet.has(r.symbol) || customSet.has(r.symbol)),
+        ...merged.filter(r => !favSet.has(r.symbol) && !customSet.has(r.symbol))
+      ].slice(0, 30);
+
+      let okCount = 0;
+      let lastErr = '';
+
+      for (let i = 0; i < prioritized.length; i += 6) {
+        const batch = prioritized.slice(i, i + 6);
+        await Promise.all(batch.map(async (row) => {
+          try {
+            const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(row.symbol)}&token=${encodeURIComponent(key)}`;
+            const res = await fetch(url);
+            if (!res.ok) {
+              lastErr = `HTTP ${res.status}`;
+              return;
+            }
+            const q = await res.json();
+            if (typeof q.c === 'number' && q.c > 0) {
+              okCount++;
+              const updated = {
+                ...row,
+                market: 'US',
+                price: Number(q.c.toFixed(2)),
+                change_pct: typeof q.dp === 'number' ? Number(q.dp.toFixed(2)) : (row.change_pct || 0),
+                is_live: true
+              };
+              const idx = data.US.findIndex(x => x.symbol === row.symbol);
+              if (idx >= 0) data.US[idx] = { ...data.US[idx], ...updated };
+              else data.US.push(updated);
+            }
+          } catch (e) {
+            lastErr = 'Network/CORS';
           }
-        } catch (_) {}
-      }));
+        }));
+      }
+
+      if (statusEl) {
+        statusEl.textContent = okCount > 0
+          ? `مفعّل — تم تحديث ${okCount} سهم أمريكي لحظياً`
+          : `مفعّل — لم يرجع Finnhub أسعاراً (${lastErr || 'تحقق من الرموز أو حد الطلبات'})`;
+        statusEl.style.color = okCount > 0 ? '#22c55e' : '#f59e0b';
+      }
 
       renderTable();
     }
