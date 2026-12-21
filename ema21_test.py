@@ -1,6 +1,5 @@
 """
-TURKI-v2 EMA21 Pullback Strategy Test
-Reads US symbols from signals.json and evaluates EMA21 bounce using upgrade.backtest
+TURKI-v2 Pro EMA21 Pullback Strategy Test
 """
 import json
 import os

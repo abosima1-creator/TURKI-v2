@@ -1,7 +1,7 @@
 """
-TURKI-v2 upgrade.py:
-- Shared backtest() engine used by ema21_test.py
-- Safe paper-trading state initialization (paper_signals.json & paper_state.json)
+TURKI-v2 Pro upgrade.py:
+- Shared backtest() engine
+- Safe paper-trading state initialization
 """
 import json
 import math
@@ -13,10 +13,6 @@ import pandas as pd
 
 
 def backtest(df: pd.DataFrame, signal_series: pd.Series, rr: float = 2.0, atr_period: int = 14, atr_mult: float = 1.5):
-    """
-    Simple vectorized-friendly ATR-stop backtest returning R-multiples and t-stat.
-    Expects DataFrame with Open, High, Low, Close and boolean signal_series.
-    """
     if df is None or df.empty or len(df) < atr_period + 10:
         return {"trades": 0, "win_rate": 0.0, "avg_r": 0.0, "t_stat": 0.0, "results": []}
 

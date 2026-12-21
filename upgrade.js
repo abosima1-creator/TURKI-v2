@@ -1,14 +1,4 @@
-/*
- * TURKI-v2 upgrade.js
- * Clean, conflict-free enhancements compatible with index.html
- */
+/* TURKI-v2 Pro upgrade.js */
 (function () {
-  console.log('TURKI-v2 upgrade.js loaded');
-
-  const origRender = window.renderTable;
-  if (typeof origRender === 'function') {
-    window.renderTable = function () {
-      origRender();
-    };
-  }
+  console.log('TURKI-v2 Pro upgrade.js ready');
 })();
