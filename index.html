@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TURKI Radar — رادار السيولة والزخم</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --bull: #22c55e;
+      --watch: #f59e0b;
+      --bear: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    button, input, select {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.9rem; cursor: pointer;
+    }
+    button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    input { cursor: text; min-width: 180px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; text-align: right; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #162032; color: var(--muted); font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge.BULL { background: rgba(34,197,94,0.18); color: var(--bull); }
+    .badge.WATCH { background: rgba(245,158,11,0.18); color: var(--watch); }
+    .badge.BEAR { background: rgba(239,68,68,0.18); color: var(--bear); }
+    .pos { color: var(--bull); }
+    .neg { color: var(--bear); }
+    #toast { position: fixed; bottom: 18px; left: 18px; background: var(--accent); color: #0f172a; padding: 8px 14px; border-radius: 8px; font-weight: 700; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>TURKI Radar — رادار السيولة والزخم</h1>
+        <div class="meta" id="updatedAt">جاري تحميل البيانات...</div>
+      </div>
+      <div class="controls">
+        <button id="btnUS" class="active" onclick="setMarket('US')">السوق الأمريكي (US)</button>
+        <button id="btnSA" onclick="setMarket('SA')">السوق السعودي (TADAWUL)</button>
+        <button onclick="loadSignals()">تحديث</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="ابحث برمز السهم..." oninput="renderTable()" />
+      <select id="trendFilter" onchange="renderTable()">
+        <option value="ALL">كل الحالات</option>
+        <option value="BULL">صاعد (BULL)</option>
+        <option value="WATCH">مراقبة (WATCH)</option>
+        <option value="BEAR">هابط (BEAR)</option>
+      </select>
+    </div>
+
+    <div class="stats" id="statsBar"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الرمز</th>
+            <th>السعر</th>
+            <th>التغير %</th>
+            <th>RVOL</th>
+            <th>W-ROC</th>
+            <th>RS Rank</th>
+            <th>RSI</th>
+            <th>EMA21</th>
+            <th>الاتجاه</th>
+            <th>السكور</th>
+          </tr>
+        </thead>
+        <tbody id="signalsBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <script>
+    window.appState = { market: 'US', data: null };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 2500);
+    }
+
+    function setMarket(m) {
+      window.appState.market = m;
+      document.getElementById('btnUS').classList.toggle('active', m === 'US');
+      document.getElementById('btnSA').classList.toggle('active', m === 'SA');
+      renderTable();
+    }
+
+    async function loadSignals() {
+      try {
+        const res = await fetch('signals.json?t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        window.appState.data = await res.json();
+        document.getElementById('updatedAt').textContent = 'آخر تحديث: ' + (window.appState.data.updated_at || 'غير محدد');
+        renderTable();
+      } catch (e) {
+        document.getElementById('updatedAt').textContent = 'تعذر تحميل signals.json — شغّل scanner.py أو GitHub Action أولاً.';
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('signalsBody');
+      const data = window.appState.data;
+      if (!data) { tbody.innerHTML = ''; return; }
+
+      const q = (document.getElementById('searchInput').value || '').trim().toUpperCase();
+      const trend = document.getElementById('trendFilter').value;
+      const rows = (data[window.appState.market] || []).filter(r => {
+        if (q && !String(r.symbol).toUpperCase().includes(q)) return false;
+        if (trend !== 'ALL' && r.trend !== trend) return false;
+        return true;
+      });
+
+      const bullCount = rows.filter(r => r.trend === 'BULL').length;
+      const avgRvol = rows.length ? (rows.reduce((a, b) => a + (b.rvol || 0), 0) / rows.length).toFixed(2) : '0.00';
+      document.getElementById('statsBar').innerHTML = `
+        <div class="stat-card"><div class="stat-label">عدد الأسهم المعروضة</div><div class="stat-value">${rows.length}</div></div>
+        <div class="stat-card"><div class="stat-label">إشارات BULL</div><div class="stat-value pos">${bullCount}</div></div>
+        <div class="stat-card"><div class="stat-label">متوسط RVOL</div><div class="stat-value">${avgRvol}x</div></div>
+      `;
+
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.symbol}</strong></td>
+          <td>${r.price}</td>
+          <td class="${r.change_pct >= 0 ? 'pos' : 'neg'}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td>
+          <td>${r.rvol}x</td>
+          <td class="${r.weighted_roc >= 0 ? 'pos' : 'neg'}">${r.weighted_roc}%</td>
+          <td>${r.rs_rank ?? '-'}</td>
+          <td>${r.rsi}</td>
+          <td>${r.ema21}</td>
+          <td><span class="badge ${r.trend}">${r.trend}</span></td>
+          <td><strong>${r.scalp_liquidity_score}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    loadSignals();
+  </script>
+  <script src="upgrade.js"></script>
+</body>
+</html>
