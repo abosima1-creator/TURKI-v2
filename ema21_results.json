@@ -1,0 +1,185 @@
+{
+  "updated_at": "2026-12-21 11:25 UTC",
+  "passed": false,
+  "first_half": {
+    "trades": 71,
+    "avg_r": -0.1195,
+    "t_stat": -0.77
+  },
+  "second_half": {
+    "trades": 86,
+    "avg_r": 0.0132,
+    "t_stat": 0.09
+  },
+  "symbols_tested": 24,
+  "details": [
+    {
+      "symbol": "NFLX",
+      "trades": 2,
+      "win_rate": 100.0,
+      "avg_r": 2.0,
+      "t_stat": 0.0
+    },
+    {
+      "symbol": "CRWD",
+      "trades": 7,
+      "win_rate": 71.43,
+      "avg_r": 0.9554,
+      "t_stat": 1.78
+    },
+    {
+      "symbol": "PANW",
+      "trades": 8,
+      "win_rate": 62.5,
+      "avg_r": 0.875,
+      "t_stat": 1.59
+    },
+    {
+      "symbol": "DKNG",
+      "trades": 6,
+      "win_rate": 66.67,
+      "avg_r": 0.7216,
+      "t_stat": 1.19
+    },
+    {
+      "symbol": "SNOW",
+      "trades": 8,
+      "win_rate": 62.5,
+      "avg_r": 0.6536,
+      "t_stat": 1.24
+    },
+    {
+      "symbol": "AAPL",
+      "trades": 6,
+      "win_rate": 50.0,
+      "avg_r": 0.624,
+      "t_stat": 1.0
+    },
+    {
+      "symbol": "MARA",
+      "trades": 7,
+      "win_rate": 42.86,
+      "avg_r": 0.3719,
+      "t_stat": 0.64
+    },
+    {
+      "symbol": "META",
+      "trades": 7,
+      "win_rate": 42.86,
+      "avg_r": 0.2857,
+      "t_stat": 0.47
+    },
+    {
+      "symbol": "MSFT",
+      "trades": 7,
+      "win_rate": 42.86,
+      "avg_r": 0.2857,
+      "t_stat": 0.47
+    },
+    {
+      "symbol": "SMCI",
+      "trades": 8,
+      "win_rate": 50.0,
+      "avg_r": 0.2518,
+      "t_stat": 0.48
+    },
+    {
+      "symbol": "TSLA",
+      "trades": 7,
+      "win_rate": 42.86,
+      "avg_r": 0.1777,
+      "t_stat": 0.32
+    },
+    {
+      "symbol": "AMD",
+      "trades": 9,
+      "win_rate": 33.33,
+      "avg_r": 0.0,
+      "t_stat": 0.0
+    },
+    {
+      "symbol": "NVDA",
+      "trades": 9,
+      "win_rate": 33.33,
+      "avg_r": 0.0,
+      "t_stat": 0.0
+    },
+    {
+      "symbol": "PLTR",
+      "trades": 6,
+      "win_rate": 33.33,
+      "avg_r": -0.0305,
+      "t_stat": -0.05
+    },
+    {
+      "symbol": "LLY",
+      "trades": 8,
+      "win_rate": 25.0,
+      "avg_r": -0.25,
+      "t_stat": -0.51
+    },
+    {
+      "symbol": "GOOGL",
+      "trades": 6,
+      "win_rate": 16.67,
+      "avg_r": -0.3707,
+      "t_stat": -0.76
+    },
+    {
+      "symbol": "RIOT",
+      "trades": 7,
+      "win_rate": 28.57,
+      "avg_r": -0.3848,
+      "t_stat": -0.88
+    },
+    {
+      "symbol": "MSTR",
+      "trades": 5,
+      "win_rate": 20.0,
+      "avg_r": -0.4,
+      "t_stat": -0.67
+    },
+    {
+      "symbol": "SHOP",
+      "trades": 8,
+      "win_rate": 12.5,
+      "avg_r": -0.625,
+      "t_stat": -1.67
+    },
+    {
+      "symbol": "AMZN",
+      "trades": 8,
+      "win_rate": 12.5,
+      "avg_r": -0.625,
+      "t_stat": -1.67
+    },
+    {
+      "symbol": "AVGO",
+      "trades": 10,
+      "win_rate": 10.0,
+      "avg_r": -0.7,
+      "t_stat": -2.33
+    },
+    {
+      "symbol": "SOFI",
+      "trades": 4,
+      "win_rate": 0.0,
+      "avg_r": -0.8426,
+      "t_stat": -5.35
+    },
+    {
+      "symbol": "UBER",
+      "trades": 8,
+      "win_rate": 0.0,
+      "avg_r": -1.0,
+      "t_stat": 0.0
+    },
+    {
+      "symbol": "COIN",
+      "trades": 4,
+      "win_rate": 0.0,
+      "avg_r": -1.0,
+      "t_stat": 0.0
+    }
+  ]
+}
