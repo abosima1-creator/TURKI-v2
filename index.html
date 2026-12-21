@@ -68,6 +68,11 @@
       background: #101929; border: 1px dashed var(--border); border-radius: 10px;
       padding: 14px; text-align: center; margin-top: 10px; display: none;
     }
+
+    button.fav-btn { padding: 3px 8px; font-size: 0.9rem; border-radius: 6px; background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    button.fav-btn.is-fav { color: #facc15; border-color: #facc15; background: rgba(250, 204, 21, 0.14); }
+    button.fav-tab.active { background: #facc15; color: #0b1220; border-color: #facc15; font-weight: 700; }
+
     .chart-panel {
       margin-top: 16px; background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 14px; display: none;
@@ -101,6 +106,7 @@
 
     <div class="controls">
       <input type="text" id="searchInput" placeholder="ابحث بالرمز أو الاسم العربي (مثال: الدريس، 4200، AAPL)..." oninput="renderTable()" />
+      <button id="btnFavOnly" class="fav-tab" onclick="toggleFavOnly()">★ المفضلة فقط (<span id="favCount">0</span>)</button>
       <select id="statusFilter" onchange="renderTable()">
         <option value="ALL">الكل (النشطة + المستبعدة)</option>
         <option value="ACTIVE">النشطة فقط (مطابقة للشروط)</option>
@@ -138,6 +144,7 @@
       <table>
         <thead>
           <tr>
+            <th>★</th>
             <th>السهم / الاسم</th>
             <th>السعر</th>
             <th>التغير %</th>
@@ -196,6 +203,49 @@
       seenKey: 'TURKI_SEEN_SYMBOLS_V1'
     };
 
+
+    window.favState = {
+      onlyFav: false,
+      keySA: 'TURKI_FAVS_SA',
+      keyUS: 'TURKI_FAVS_US',
+      SA: new Set(JSON.parse(localStorage.getItem('TURKI_FAVS_SA') || '[]')),
+      US: new Set(JSON.parse(localStorage.getItem('TURKI_FAVS_US') || '[]'))
+    };
+
+    function getFavSet(market) {
+      return market === 'SA' ? window.favState.SA : window.favState.US;
+    }
+
+    function saveFavs(market) {
+      const key = market === 'SA' ? window.favState.keySA : window.favState.keyUS;
+      localStorage.setItem(key, JSON.stringify([...getFavSet(market)]));
+      updateFavCountUI();
+    }
+
+    function toggleFav(symbol, market) {
+      const set = getFavSet(market);
+      if (set.has(symbol)) {
+        set.delete(symbol);
+      } else {
+        set.add(symbol);
+      }
+      saveFavs(market);
+      renderTable();
+    }
+
+    function toggleFavOnly() {
+      window.favState.onlyFav = !window.favState.onlyFav;
+      const btn = document.getElementById('btnFavOnly');
+      if (btn) btn.classList.toggle('active', window.favState.onlyFav);
+      renderTable();
+    }
+
+    function updateFavCountUI() {
+      const el = document.getElementById('favCount');
+      if (!el) return;
+      el.textContent = getFavSet(window.appState.market).size;
+    }
+
     function playNewSignalChime() {
       if (!window.soundAlertState.enabled) return;
       try {
@@ -230,6 +280,7 @@
       window.soundAlertState.enabled = !window.soundAlertState.enabled;
       localStorage.setItem('TURKI_SOUND_ENABLED', window.soundAlertState.enabled ? '1' : '0');
       updateSoundButtonUI();
+    updateFavCountUI();
       if (window.soundAlertState.enabled) playNewSignalChime();
     }
 
@@ -331,6 +382,7 @@
       window.appState.market = m;
       document.getElementById('btnSA').classList.toggle('active', m === 'SA');
       document.getElementById('btnUS').classList.toggle('active', m === 'US');
+      updateFavCountUI();
       renderTable();
       if (m === 'US') refreshLiveUSQuotes();
     }
@@ -379,7 +431,9 @@
       const minRvol = parseFloat(document.getElementById('rvolFilter').value || '0');
       const strat = document.getElementById('strategyFilter').value;
 
+      const favSet = getFavSet(market);
       const rows = (data[market] || []).filter(r => {
+        if (window.favState.onlyFav && !favSet.has(r.symbol)) return false;
         const hay = `${r.symbol} ${r.name_ar || ''}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
         const st = r.status || 'ACTIVE';
@@ -415,6 +469,9 @@
           : '';
         return `
           <tr onclick="openStockChart('${r.symbol}', '${safeName}', '${market}')">
+            <td>
+              <button class="fav-btn ${favSet.has(r.symbol) ? 'is-fav' : ''}" title="إضافة/إزالة من المفضلة" onclick="event.stopPropagation(); toggleFav('${r.symbol}', '${market}')">${favSet.has(r.symbol) ? '★' : '☆'}</button>
+            </td>
             <td><strong>${r.symbol}</strong><span class="stock-name">${r.name_ar || ''}</span></td>
             <td dir="ltr">${r.price}${liveDot}</td>
             <td>${fmtPct(r.change_pct)}</td>
