@@ -1,6 +1,7 @@
 """
-TURKI-v2 Final upgrade.py:
-- Shared backtest() engine
+TURKI-v2 Strong upgrade.py:
+- Shared ATR/structural-aware backtest() engine with 1R partial take-profit / breakeven option
+- Risk governance rules (daily loss cap & max concurrent open-trade guard metadata)
 - Safe paper-trading state initialization
 """
 import json
@@ -12,7 +13,14 @@ import numpy as np
 import pandas as pd
 
 
-def backtest(df: pd.DataFrame, signal_series: pd.Series, rr: float = 2.0, atr_period: int = 14, atr_mult: float = 1.5):
+def backtest(
+    df: pd.DataFrame,
+    signal_series: pd.Series,
+    rr: float = 2.0,
+    atr_period: int = 14,
+    atr_mult: float = 1.5,
+    breakeven_at_1r: bool = True,
+):
     if df is None or df.empty or len(df) < atr_period + 10:
         return {"trades": 0, "win_rate": 0.0, "avg_r": 0.0, "t_stat": 0.0, "results": []}
 
@@ -35,17 +43,22 @@ def backtest(df: pd.DataFrame, signal_series: pd.Series, rr: float = 2.0, atr_pe
             entry = float(close.iloc[i])
             risk = float(atr.iloc[i]) * atr_mult
             stop = entry - risk
+            target_1r = entry + risk
             target = entry + risk * rr
 
+            moved_to_be = False
             outcome = None
             exit_idx = i + 1
             for j in range(i + 1, min(i + 25, n)):
                 lo = float(low.iloc[j])
                 hi = float(high.iloc[j])
                 if lo <= stop:
-                    outcome = -1.0
+                    outcome = 0.0 if moved_to_be else -1.0
                     exit_idx = j
                     break
+                if breakeven_at_1r and hi >= target_1r:
+                    stop = entry
+                    moved_to_be = True
                 if hi >= target:
                     outcome = rr
                     exit_idx = j
@@ -84,6 +97,10 @@ def ensure_paper_files():
             "started_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "initial_capital": 10000.0,
             "current_capital": 10000.0,
+            "risk_per_trade_pct": 1.0,
+            "daily_loss_cap_r": -3.0,
+            "max_open_trades": 5,
+            "min_closed_trades_for_eval": 30,
             "closed_trades": 0,
             "open_trades": 0,
         }

@@ -1,6 +1,7 @@
 """
-TURKI-v2 Final Scanner:
+TURKI-v2 Strong Scanner:
 - US & Saudi (TADAWUL) momentum, liquidity, VSA/SOS, EMA21 & RS strategies
+- Regime & MTF (15m/1h) confirmation + EMA21 distance % + liquidity-weighted score
 - Arabic names & symbols support
 - Exports signals.json + intraday/daily candle files under chart_data/
 """
@@ -67,10 +68,12 @@ US_NAMES = {
 DEFAULT_US = list(US_NAMES.keys())
 DEFAULT_SA = [f"{k}.SR" for k in SA_NAMES.keys()]
 
-MIN_PRICE_US = 2.0
+MIN_PRICE_US = 3.0
 MIN_PRICE_SA = 5.0
 MIN_AVG_VOL_US = 300_000
 MIN_AVG_VOL_SA = 50_000
+MIN_DOLLAR_VOL_US = 2_000_000.0
+MIN_SAR_VOL_SA = 500_000.0
 MAX_ABS_ROC_PCT = 60.0
 
 
@@ -108,15 +111,31 @@ def compute_macd(series: pd.Series):
     return macd, signal, hist
 
 
-def fetch_candles(yf_symbol: str):
-    """Fetch intraday (15m/5d) with daily (3mo/1d) fallback for static chart_data."""
+def fetch_candles_and_mtf(yf_symbol: str):
+    """Fetch intraday (15m/5d) with daily (3mo/1d) fallback + MTF (15m vs 1h) alignment."""
     candles = []
     timeframe = "15m"
+    mtf_bias = "NEUTRAL"
     try:
         df_intra = yf.download(yf_symbol, period="5d", interval="15m", progress=False, auto_adjust=True)
-        if df_intra is not None and not df_intra.empty and len(df_intra) >= 15:
+        if df_intra is not None and not df_intra.empty and len(df_intra) >= 20:
             if isinstance(df_intra.columns, pd.MultiIndex):
                 df_intra.columns = df_intra.columns.get_level_values(0)
+            close_15 = df_intra["Close"].dropna()
+            ema_15 = close_15.ewm(span=21, adjust=False).mean()
+            bias_15 = 1 if float(close_15.iloc[-1]) > float(ema_15.iloc[-1]) else -1
+
+            df_1h = df_intra["Close"].resample("1h").last().dropna()
+            if len(df_1h) >= 22:
+                ema_1h = df_1h.ewm(span=21, adjust=False).mean()
+                bias_1h = 1 if float(df_1h.iloc[-1]) > float(ema_1h.iloc[-1]) else -1
+                if bias_15 == 1 and bias_1h == 1:
+                    mtf_bias = "ALIGNED_BULL"
+                elif bias_15 == -1 and bias_1h == -1:
+                    mtf_bias = "ALIGNED_BEAR"
+                else:
+                    mtf_bias = "MIXED"
+
             for idx, row in df_intra.tail(120).iterrows():
                 ts = int(pd.Timestamp(idx).timestamp())
                 candles.append({
@@ -127,7 +146,7 @@ def fetch_candles(yf_symbol: str):
                     "close": round(float(row["Close"]), 2),
                     "volume": int(row["Volume"]) if not pd.isna(row["Volume"]) else 0,
                 })
-            return timeframe, candles
+            return timeframe, candles, mtf_bias
     except Exception:
         pass
 
@@ -146,7 +165,7 @@ def fetch_candles(yf_symbol: str):
                 "close": round(float(row["Close"]), 2),
                 "volume": int(row["Volume"]) if not pd.isna(row["Volume"]) else 0,
             })
-    return timeframe, candles
+    return timeframe, candles, mtf_bias
 
 
 def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd.Series, rvol: float, rsi: float, macd_hist: pd.Series):
@@ -154,18 +173,28 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     ema21 = close.ewm(span=21, adjust=False).mean()
     last_c = float(close.iloc[-1])
     last_e = float(ema21.iloc[-1])
-
-    if float(low.iloc[-1]) <= last_e * 1.01 and last_c > last_e and float(close.iloc[-2]) >= float(ema21.iloc[-2]) * 0.99:
-        tags.append("ارتداد EMA21")
-
     rng = max(float(high.iloc[-1]) - float(low.iloc[-1]), 1e-6)
     close_pos = (last_c - float(low.iloc[-1])) / rng
-    if rvol >= 1.35 and close_pos >= 0.65 and last_c > float(close.iloc[-2]):
+
+    # 1. Conditional EMA21 Pullback Bounce (stays above EMA21, upper half close, no prior low break)
+    if (
+        float(low.iloc[-1]) <= last_e * 1.015
+        and last_c > last_e
+        and close_pos >= 0.5
+        and float(low.iloc[-1]) >= float(low.iloc[-2]) * 0.985
+    ):
+        tags.append("ارتداد EMA21")
+
+    # 2. Confirmed VSA / SOS (RVOL >= 1.35 + breaks 3-5 bar high + strong close)
+    prior_high = float(high.iloc[-5:-1].max()) if len(high) >= 6 else float(close.iloc[-2])
+    if rvol >= 1.35 and close_pos >= 0.65 and last_c > prior_high:
         tags.append("اختراق VSA/SOS")
 
-    if rsi >= 55 and float(macd_hist.iloc[-1]) > 0 and float(macd_hist.iloc[-1]) >= float(macd_hist.iloc[-2]):
+    # 3. Momentum RSI + MACD
+    if 52 <= rsi <= 78 and float(macd_hist.iloc[-1]) > 0 and float(macd_hist.iloc[-1]) >= float(macd_hist.iloc[-2]):
         tags.append("زخم ماكد+RSI")
 
+    # 4. Volume Accumulation
     vol_trend = float(vol.iloc[-3:].mean()) / max(float(vol.iloc[-15:-3].mean()), 1.0)
     if vol_trend >= 1.25 and last_c > float(close.iloc[-6]):
         tags.append("تجميع سيولة")
@@ -175,8 +204,8 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
 
 def analyze_symbol(symbol: str, market: str):
     try:
-        df = yf.download(symbol, period="3mo", interval="1d", progress=False, auto_adjust=True)
-        if df is None or df.empty or len(df) < 30:
+        df = yf.download(symbol, period="6mo", interval="1d", progress=False, auto_adjust=True)
+        if df is None or df.empty or len(df) < 40:
             return None
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
@@ -186,7 +215,7 @@ def analyze_symbol(symbol: str, market: str):
         low = df["Low"].reindex(close.index).ffill()
         vol = df["Volume"].reindex(close.index).fillna(0)
 
-        if len(close) < 30 or len(vol) < 20:
+        if len(close) < 40 or len(vol) < 20:
             return None
 
         last_price = float(close.iloc[-1])
@@ -195,7 +224,10 @@ def analyze_symbol(symbol: str, market: str):
 
         min_p = MIN_PRICE_US if market == "US" else MIN_PRICE_SA
         min_v = MIN_AVG_VOL_US if market == "US" else MIN_AVG_VOL_SA
-        if last_price < min_p or avg_vol_20 < min_v:
+        min_liq = MIN_DOLLAR_VOL_US if market == "US" else MIN_SAR_VOL_SA
+
+        avg_turnover = avg_vol_20 * last_price
+        if last_price < min_p or avg_vol_20 < min_v or avg_turnover < min_liq:
             return None
 
         rvol = last_vol / avg_vol_20 if avg_vol_20 > 0 else 0.0
@@ -209,47 +241,76 @@ def analyze_symbol(symbol: str, market: str):
 
         rsi = float(compute_rsi(close).iloc[-1])
         macd, macd_sig, macd_hist = compute_macd(close)
-        ema21 = float(close.ewm(span=21, adjust=False).mean().iloc[-1])
+        ema21_series = close.ewm(span=21, adjust=False).mean()
+        ema50_series = close.ewm(span=50, adjust=False).mean()
+        ema21 = float(ema21_series.iloc[-1])
+        ema50 = float(ema50_series.iloc[-1])
+        ema21_dist_pct = ((last_price - ema21) / ema21) * 100.0 if ema21 > 0 else 0.0
 
-        if last_price > ema21 and float(macd_hist.iloc[-1]) > 0:
+        # Upper-wick & gap penalty to reduce traps
+        rng = max(float(high.iloc[-1]) - float(low.iloc[-1]), 1e-6)
+        upper_wick_ratio = (float(high.iloc[-1]) - max(last_price, float(df["Open"].reindex(close.index).ffill().iloc[-1]))) / rng
+        wick_penalty = 8.0 if upper_wick_ratio > 0.45 else 0.0
+
+        # Market regime classification
+        if last_price > ema21 and ema21 >= ema50 and float(macd_hist.iloc[-1]) > 0:
             trend = "BULL"
+            regime_bonus = 18.0
         elif last_price >= ema21 * 0.985:
             trend = "WATCH"
+            regime_bonus = 6.0
         else:
             trend = "BEAR"
+            regime_bonus = -6.0
 
         strategies = detect_strategies(close, high, low, vol, rvol, rsi, macd_hist)
+        tf, candles, mtf_bias = fetch_candles_and_mtf(symbol)
+        mtf_bonus = 6.0 if mtf_bias == "ALIGNED_BULL" else (-4.0 if mtf_bias == "ALIGNED_BEAR" else 0.0)
+
+        # Liquidity-weighted & overextension-aware score
+        liq_factor = min(np.log10(max(avg_turnover, 1.0)) - 5.0, 4.0)
+        overext_penalty = max(ema21_dist_pct - 12.0, 0.0) * 0.8
 
         score = round(
-            min(rvol, 10.0) * 18.0
-            + max(min(weighted_roc, 25.0), -10.0) * 1.5
-            + (15.0 if trend == "BULL" else (5.0 if trend == "WATCH" else 0.0))
-            + (len([t for t in strategies if t != "مراقبة عامة"]) * 4.0),
+            min(rvol, 6.0) * 14.0
+            + max(liq_factor, 0.0) * 5.0
+            + max(min(weighted_roc, 25.0), -10.0) * 1.4
+            + regime_bonus
+            + mtf_bonus
+            + (len([t for t in strategies if t != "مراقبة عامة"]) * 4.5)
+            - wick_penalty
+            - overext_penalty,
             2,
         )
 
         code = symbol.replace(".SR", "") if market == "SA" else symbol
         ar_name = SA_NAMES.get(code, code) if market == "SA" else US_NAMES.get(code, code)
 
-        tf, candles = fetch_candles(symbol)
         os.makedirs("chart_data", exist_ok=True)
         with open(f"chart_data/{code}.json", "w", encoding="utf-8") as cf:
-            json.dump({"symbol": code, "name_ar": ar_name, "timeframe": tf, "candles": candles}, cf)
+            json.dump(
+                {"symbol": code, "name_ar": ar_name, "timeframe": tf, "mtf_bias": mtf_bias, "candles": candles},
+                cf,
+            )
 
         return {
             "symbol": code,
             "name_ar": ar_name,
             "yf_symbol": symbol,
             "market": market,
+            "data_mode": "daily_plus_intraday",
             "price": round(last_price, 2),
             "change_pct": round(((last_price / float(close.iloc[-2])) - 1.0) * 100.0, 2),
             "rvol": round(rvol, 2),
             "avg_vol_20": int(avg_vol_20),
+            "avg_turnover": round(avg_turnover, 0),
             "weighted_roc": round(weighted_roc, 2),
             "rsi": round(rsi, 1) if not np.isnan(rsi) else 50.0,
             "ema21": round(ema21, 2),
+            "ema21_dist_pct": round(ema21_dist_pct, 2),
             "macd_hist": round(float(macd_hist.iloc[-1]), 4),
             "trend": trend,
+            "mtf_bias": mtf_bias,
             "strategies": strategies,
             "timeframe": tf,
             "scalp_liquidity_score": score,

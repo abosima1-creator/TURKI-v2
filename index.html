@@ -19,7 +19,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
-    .container { max-width: 1320px; margin: 0 auto; }
+    .container { max-width: 1380px; margin: 0 auto; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
     h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
     .meta { font-size: 0.85rem; color: var(--muted); }
@@ -53,6 +53,10 @@
     tbody tr:hover { background: #1c2c46; }
     .stock-name { display: block; font-size: 0.78rem; color: var(--muted); }
     .tag { display: inline-block; background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; margin-left: 4px; }
+    .mtf { font-size: 0.74rem; padding: 2px 6px; border-radius: 6px; font-weight: 600; }
+    .mtf-bull { background: rgba(34,197,94,0.16); color: var(--bull); }
+    .mtf-bear { background: rgba(239,68,68,0.16); color: var(--bear); }
+    .mtf-mix { background: rgba(148,163,184,0.16); color: var(--muted); }
     .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
     .badge.BULL { background: rgba(34,197,94,0.18); color: var(--bull); }
     .badge.WATCH { background: rgba(245,158,11,0.18); color: var(--watch); }
@@ -97,6 +101,12 @@
         <option value="WATCH">مراقبة (WATCH)</option>
         <option value="BEAR">هابط (BEAR)</option>
       </select>
+      <select id="mtfFilter" onchange="renderTable()">
+        <option value="ALL">كل الفواصل (MTF)</option>
+        <option value="ALIGNED_BULL">توافق صاعد (15m + 1h)</option>
+        <option value="ALIGNED_BEAR">توافق هابط (15m + 1h)</option>
+        <option value="MIXED">مختلط</option>
+      </select>
       <select id="rvolFilter" onchange="renderTable()">
         <option value="0">كل السيولة (RVOL)</option>
         <option value="1">سيولة أعلى من المتوسط (RVOL ≥ 1.0x)</option>
@@ -125,6 +135,8 @@
             <th>RS Rank</th>
             <th>RSI</th>
             <th>EMA21</th>
+            <th>بعد EMA21 %</th>
+            <th>MTF</th>
             <th>الاستراتيجية</th>
             <th>الاتجاه</th>
             <th>السكور</th>
@@ -265,6 +277,12 @@
       return `<span class="${cls}" dir="ltr">${sign}${n}%</span>`;
     }
 
+    function fmtMtf(bias) {
+      if (bias === 'ALIGNED_BULL') return '<span class="mtf mtf-bull">صاعد MTF</span>';
+      if (bias === 'ALIGNED_BEAR') return '<span class="mtf mtf-bear">هابط MTF</span>';
+      return '<span class="mtf mtf-mix">مختلط</span>';
+    }
+
     function renderTable() {
       const tbody = document.getElementById('signalsBody');
       const data = window.appState.data;
@@ -273,6 +291,7 @@
       const market = window.appState.market;
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
       const trend = document.getElementById('trendFilter').value;
+      const mtf = document.getElementById('mtfFilter').value;
       const minRvol = parseFloat(document.getElementById('rvolFilter').value || '0');
       const strat = document.getElementById('strategyFilter').value;
 
@@ -280,17 +299,20 @@
         const hay = `${r.symbol} ${r.name_ar || ''}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
         if (trend !== 'ALL' && r.trend !== trend) return false;
+        if (mtf !== 'ALL' && (r.mtf_bias || 'MIXED') !== mtf) return false;
         if ((r.rvol || 0) < minRvol) return false;
         if (strat !== 'ALL' && !(r.strategies || []).includes(strat)) return false;
         return true;
       });
 
       const bullCount = rows.filter(r => r.trend === 'BULL').length;
+      const alignedBull = rows.filter(r => r.mtf_bias === 'ALIGNED_BULL').length;
       const avgRvol = rows.length ? (rows.reduce((a, b) => a + (b.rvol || 0), 0) / rows.length).toFixed(2) : '0.00';
 
       document.getElementById('statsBar').innerHTML = `
         <div class="stat-card"><div class="stat-label">عدد الأسهم المعروضة</div><div class="stat-value">${rows.length}</div></div>
         <div class="stat-card"><div class="stat-label">إشارات BULL</div><div class="stat-value pos">${bullCount}</div></div>
+        <div class="stat-card"><div class="stat-label">توافق MTF صاعد</div><div class="stat-value pos">${alignedBull}</div></div>
         <div class="stat-card"><div class="stat-label">متوسط RVOL</div><div class="stat-value" dir="ltr">${avgRvol}x</div></div>
       `;
 
@@ -311,6 +333,8 @@
             <td>${r.rs_rank ?? '-'}</td>
             <td>${r.rsi}</td>
             <td dir="ltr">${r.ema21}</td>
+            <td>${fmtPct(r.ema21_dist_pct)}</td>
+            <td>${fmtMtf(r.mtf_bias)}</td>
             <td>${tags}</td>
             <td><span class="badge ${r.trend}">${r.trend}</span></td>
             <td><strong>${r.scalp_liquidity_score}</strong></td>
@@ -340,7 +364,8 @@
         if (!res.ok) throw new Error('No chart data');
         const payload = await res.json();
         const candles = payload.candles || [];
-        document.getElementById('chartMeta').textContent = ` (فاصل ${payload.timeframe || '15m'} • ${candles.length} شمعة)`;
+        const mtfLabel = payload.mtf_bias ? ` • MTF: ${payload.mtf_bias}` : '';
+        document.getElementById('chartMeta').textContent = ` (فاصل ${payload.timeframe || '15m'} • ${candles.length} شمعة${mtfLabel})`;
 
         const container = document.getElementById('chartContainer');
         container.innerHTML = '';

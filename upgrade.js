@@ -1,4 +1,4 @@
-/* TURKI-v2 Final upgrade.js */
+/* TURKI-v2 Strong upgrade.js */
 (function () {
-  console.log('TURKI-v2 Final upgrade.js ready');
+  console.log('TURKI-v2 Strong upgrade.js ready');
 })();

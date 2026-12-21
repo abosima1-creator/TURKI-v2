@@ -1,5 +1,5 @@
 """
-TURKI-v2 Final EMA21 Pullback Strategy Test
+TURKI-v2 Strong EMA21 Pullback Strategy Test
 """
 import json
 import os
@@ -43,7 +43,14 @@ def run_test(max_symbols: int = 30):
                 df.columns = df.columns.get_level_values(0)
 
             ema21 = df["Close"].ewm(span=21, adjust=False).mean()
-            sig = (df["Low"] <= ema21) & (df["Close"] > ema21) & (df["Close"].shift(1) > ema21.shift(1))
+            rng = (df["High"] - df["Low"]).replace(0, np.nan)
+            close_pos = (df["Close"] - df["Low"]) / rng
+            sig = (
+                (df["Low"] <= ema21 * 1.015)
+                & (df["Close"] > ema21)
+                & (close_pos >= 0.5)
+                & (df["Close"].shift(1) > ema21.shift(1))
+            ).fillna(False)
 
             mid = len(df) // 2
             res1 = backtest(df.iloc[:mid], sig.iloc[:mid])
