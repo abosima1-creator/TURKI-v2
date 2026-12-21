@@ -129,6 +129,9 @@
       <input type="text" id="addNameInput" placeholder="الاسم العربي (اختياري)" />
       <button onclick="addCustomStock()">إضافة للسوق الحالي</button>
       <button onclick="exportWatchlistTxt()">تصدير watchlist.txt</button>
+      <button onclick="triggerImportWatchlist()">استيراد watchlist.txt</button>
+      <input type="file" id="importWatchlistFile" accept=".txt" style="display:none" onchange="handleImportWatchlist(event)" />
+      <button onclick="clearCustomMarket()">مسح المضافة للسوق</button>
       <div class="custom-list" id="customChips"></div>
     </div>
 
@@ -223,7 +226,9 @@
       currentSym: '',
       currentMarket: 'SA',
       finnhubKey: localStorage.getItem('FINNHUB_KEY') || '',
-      timerId: null
+      timerId: null,
+      rateLimitUntil: 0,
+      isRefreshingLive: false
     };
 
     window.soundAlertState = {
@@ -233,21 +238,82 @@
 
 
 
+    function loadStoredCustom(key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(parsed) ? parsed.filter(x => x && x.symbol) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
     window.customStocks = {
       keySA: 'TURKI_CUSTOM_SA',
       keyUS: 'TURKI_CUSTOM_US',
-      SA: JSON.parse(localStorage.getItem('TURKI_CUSTOM_SA') || '[]'),
-      US: JSON.parse(localStorage.getItem('TURKI_CUSTOM_US') || '[]')
+      SA: loadStoredCustom('TURKI_CUSTOM_SA'),
+      US: loadStoredCustom('TURKI_CUSTOM_US')
     };
 
     function getCustomList(market) {
-      return market === 'SA' ? window.customStocks.SA : window.customStocks.US;
+      const key = market === 'SA' ? window.customStocks.keySA : window.customStocks.keyUS;
+      const fresh = loadStoredCustom(key);
+      if (market === 'SA') window.customStocks.SA = fresh;
+      else window.customStocks.US = fresh;
+      return fresh;
     }
 
-    function saveCustomList(market) {
+    function saveCustomList(market, listOverride) {
       const key = market === 'SA' ? window.customStocks.keySA : window.customStocks.keyUS;
-      localStorage.setItem(key, JSON.stringify(getCustomList(market)));
+      const list = Array.isArray(listOverride) ? listOverride : getCustomList(market);
+      if (market === 'SA') window.customStocks.SA = list;
+      else window.customStocks.US = list;
+      localStorage.setItem(key, JSON.stringify(list));
       renderCustomChips();
+    }
+
+    function clearCustomMarket() {
+      const market = window.appState.market;
+      saveCustomList(market, []);
+      renderTable();
+    }
+
+    function triggerImportWatchlist() {
+      const inp = document.getElementById('importWatchlistFile');
+      if (inp) inp.click();
+    }
+
+    function handleImportWatchlist(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const text = String(reader.result || '');
+        const saList = getCustomList('SA');
+        const usList = getCustomList('US');
+        const saMap = new Map(saList.map(x => [x.symbol, x]));
+        const usMap = new Map(usList.map(x => [x.symbol, x]));
+
+        text.split(/\r?\n/).forEach(line => {
+          const clean = line.trim().toUpperCase();
+          if (!clean || clean.startsWith('#')) return;
+          if (clean.endsWith('.SR')) {
+            const sym = normalizeSymbol(clean, 'SA');
+            if (sym && !saMap.has(sym)) saMap.set(sym, { symbol: sym, name_ar: sym });
+          } else {
+            const sym = normalizeSymbol(clean, 'US');
+            if (sym && !usMap.has(sym)) usMap.set(sym, { symbol: sym, name_ar: sym });
+          }
+        });
+
+        saveCustomList('SA', [...saMap.values()]);
+        saveCustomList('US', [...usMap.values()]);
+        renderTable();
+        if (window.appState.market === 'US' && window.appState.finnhubKey) {
+          refreshLiveUSQuotes(true);
+        }
+        ev.target.value = '';
+      };
+      reader.readAsText(file, 'utf-8');
     }
 
     function normalizeSymbol(raw, market) {
@@ -497,71 +563,104 @@
       updateLiveStatusUI();
     }
 
-    async function refreshLiveUSQuotes() {
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function refreshLiveUSQuotes(force = false) {
       if (window.appState.market !== 'US') return;
       const key = window.appState.finnhubKey;
       const data = window.appState.data;
       const statusEl = document.getElementById('liveStatus');
       if (!key || !data) return;
 
-      data.US = Array.isArray(data.US) ? data.US : [];
-      const merged = mergeCustomRows('US', data.US);
+      const now = Date.now();
+      if (!force && now < window.appState.rateLimitUntil) {
+        const remSec = Math.ceil((window.appState.rateLimitUntil - now) / 1000);
+        if (statusEl) {
+          statusEl.textContent = `إيقاف مؤقت لتفادي حد Finnhub (429) — إعادة المحاولة بعد ${remSec} ثانية`;
+          statusEl.style.color = '#f59e0b';
+        }
+        return;
+      }
 
-      const favSet = getFavSet('US');
-      const customSet = new Set((window.customStocks?.US || []).map(x => x.symbol));
-      const prioritized = [
-        ...merged.filter(r => favSet.has(r.symbol) || customSet.has(r.symbol)),
-        ...merged.filter(r => !favSet.has(r.symbol) && !customSet.has(r.symbol))
-      ].slice(0, 30);
+      if (window.appState.isRefreshingLive) return;
+      window.appState.isRefreshingLive = true;
 
-      let okCount = 0;
-      let lastErr = '';
+      try {
+        data.US = Array.isArray(data.US) ? data.US : [];
+        const merged = mergeCustomRows('US', data.US);
 
-      for (let i = 0; i < prioritized.length; i += 6) {
-        const batch = prioritized.slice(i, i + 6);
-        await Promise.all(batch.map(async (row) => {
-          try {
-            const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(row.symbol)}&token=${encodeURIComponent(key)}`;
-            const res = await fetch(url);
-            if (!res.ok) {
-              lastErr = `HTTP ${res.status}`;
-              return;
+        const favSet = getFavSet('US');
+        const customSet = new Set(getCustomList('US').map(x => x.symbol));
+        const prioritized = [
+          ...merged.filter(r => customSet.has(r.symbol) || favSet.has(r.symbol)),
+          ...merged.filter(r => !customSet.has(r.symbol) && !favSet.has(r.symbol))
+        ].slice(0, 18);
+
+        let okCount = 0;
+        let hit429 = false;
+        let lastErr = '';
+
+        for (let i = 0; i < prioritized.length; i += 3) {
+          if (hit429) break;
+          const batch = prioritized.slice(i, i + 3);
+          await Promise.all(batch.map(async (row) => {
+            try {
+              const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(row.symbol)}&token=${encodeURIComponent(key)}`;
+              const res = await fetch(url);
+              if (res.status === 429) {
+                hit429 = true;
+                lastErr = 'HTTP 429';
+                return;
+              }
+              if (!res.ok) {
+                lastErr = `HTTP ${res.status}`;
+                return;
+              }
+              const q = await res.json();
+              if (typeof q.c === 'number' && q.c > 0) {
+                okCount++;
+                const updated = {
+                  ...row,
+                  market: 'US',
+                  price: Number(q.c.toFixed(2)),
+                  change_pct: typeof q.dp === 'number' ? Number(q.dp.toFixed(2)) : (row.change_pct || 0),
+                  is_live: true
+                };
+                const idx = data.US.findIndex(x => x.symbol === row.symbol);
+                if (idx >= 0) data.US[idx] = { ...data.US[idx], ...updated };
+                else data.US.push(updated);
+              }
+            } catch (_) {
+              lastErr = 'Network/CORS';
             }
-            const q = await res.json();
-            if (typeof q.c === 'number' && q.c > 0) {
-              okCount++;
-              const updated = {
-                ...row,
-                market: 'US',
-                price: Number(q.c.toFixed(2)),
-                change_pct: typeof q.dp === 'number' ? Number(q.dp.toFixed(2)) : (row.change_pct || 0),
-                is_live: true
-              };
-              const idx = data.US.findIndex(x => x.symbol === row.symbol);
-              if (idx >= 0) data.US[idx] = { ...data.US[idx], ...updated };
-              else data.US.push(updated);
-            }
-          } catch (e) {
-            lastErr = 'Network/CORS';
+          }));
+          if (i + 3 < prioritized.length && !hit429) await sleep(1200);
+        }
+
+        if (hit429) {
+          window.appState.rateLimitUntil = Date.now() + 180000;
+          if (statusEl) {
+            statusEl.textContent = `مفعّل — تم تحديث ${okCount} سهم ثم وصل حد Finnhub (429)؛ إيقاف مؤقت 3 دقائق`;
+            statusEl.style.color = '#f59e0b';
           }
-        }));
-      }
+        } else if (statusEl) {
+          statusEl.textContent = okCount > 0
+            ? `مفعّل — تم تحديث ${okCount} سهم أمريكي لحظياً (كل 60 ثانية)`
+            : `مفعّل — لم يرجع Finnhub أسعاراً (${lastErr || 'تحقق من الرموز'})`;
+          statusEl.style.color = okCount > 0 ? '#22c55e' : '#f59e0b';
+        }
 
-      if (statusEl) {
-        statusEl.textContent = okCount > 0
-          ? `مفعّل — تم تحديث ${okCount} سهم أمريكي لحظياً`
-          : `مفعّل — لم يرجع Finnhub أسعاراً (${lastErr || 'تحقق من الرموز أو حد الطلبات'})`;
-        statusEl.style.color = okCount > 0 ? '#22c55e' : '#f59e0b';
+        renderTable();
+      } finally {
+        window.appState.isRefreshingLive = false;
       }
-
-      renderTable();
     }
 
     function startLivePolling() {
       if (window.appState.timerId) clearInterval(window.appState.timerId);
       if (!window.appState.finnhubKey) return;
-      refreshLiveUSQuotes();
-      window.appState.timerId = setInterval(refreshLiveUSQuotes, 20000);
+      refreshLiveUSQuotes(false);
+      window.appState.timerId = setInterval(() => refreshLiveUSQuotes(false), 60000);
     }
 
     function setMarket(m) {
