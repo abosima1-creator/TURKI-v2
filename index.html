@@ -254,8 +254,10 @@
   </div>
 
   <script>
+    const SAVED_MARKET = localStorage.getItem('TURKI_MARKET') === 'US' ? 'US' : 'SA';
+
     window.appState = {
-      market: 'SA',
+      market: SAVED_MARKET,
       data: null,
       chart: null,
       currentSym: '',
@@ -606,14 +608,22 @@
       const clean = symbol.toUpperCase().replace('.SR', '');
       const tvSym = market === 'SA' ? `TADAWUL:${clean}` : clean;
       const url = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}`;
-      window.open(url, 'turki_tv_tab');
+      const win = window.open(url, 'turki_tv_tab');
+      if (win) {
+        try { win.location.href = url; } catch (_) {}
+        win.focus();
+      }
     }
 
     function openInTickerChart(symbol) {
       if (!symbol) return;
       const clean = symbol.toUpperCase().replace('.SR', '');
       const url = `https://www.tickerchart.net/app/ar/stock/${encodeURIComponent(clean)}`;
-      window.open(url, 'turki_tc_tab');
+      const win = window.open(url, 'turki_tc_tab');
+      if (win) {
+        try { win.location.href = url; } catch (_) {}
+        win.focus();
+      }
     }
 
     function updateLiveStatusUI() {
@@ -760,6 +770,7 @@
 
     function setMarket(m) {
       window.appState.market = m;
+      localStorage.setItem('TURKI_MARKET', m);
       document.getElementById('btnSA').classList.toggle('active', m === 'SA');
       document.getElementById('btnUS').classList.toggle('active', m === 'US');
       updateFavCountUI();
@@ -1040,8 +1051,12 @@
       document.getElementById('chartPanel').style.display = 'none';
     }
 
+    document.getElementById('btnSA').classList.toggle('active', window.appState.market === 'SA');
+    document.getElementById('btnUS').classList.toggle('active', window.appState.market === 'US');
     updateSoundButtonUI();
     updateLiveStatusUI();
+    updateFavCountUI();
+    renderCustomChips();
     loadSignals();
   </script>
   <script src="upgrade.js"></script>
