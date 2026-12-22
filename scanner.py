@@ -368,3 +368,15 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# Elite priority flag: Momentum (MACD+RSI) + VSA/SOS + RS>=70 + RVOL>=1.5 + RSI 52..72
+def is_elite_priority(row):
+    strats = row.get("strategies") or []
+    return (
+        "زخم ماكد+RSI" in strats
+        and "اختراق VSA/SOS" in strats
+        and float(row.get("rs_rank") or 0) >= 70
+        and float(row.get("rvol") or 0) >= 1.5
+        and 52 <= float(row.get("rsi") or 0) <= 72
+    )
