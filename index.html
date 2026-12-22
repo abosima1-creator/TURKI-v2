@@ -274,7 +274,7 @@
     <div class="controls">
       <input type="text" id="searchInput" placeholder="ابحث بالرمز أو الاسم العربي (مثال: الدريس، 4200، AAPL)..." oninput="renderTable()" />
       <button id="btnFavOnly" class="fav-tab" onclick="toggleFavOnly()">★ المفضلة فقط (<span id="favCount">0</span>)</button>
-      <button id="btnEliteOnly" onclick="toggleEliteOnly()">الأولوية القصوى (زخم + VSA + RS≥70)</button>
+      <button id="btnEliteOnly" onclick="toggleEliteOnly()">الأولوية القصوى (VSA/تجميع + RVOL≥1.5) (<span id="eliteCount">0</span>)</button>
       <select id="statusFilter" onchange="renderTable()">
         <option value="ALL">الكل (النشطة + المستبعدة)</option>
         <option value="ACTIVE">النشطة فقط (مطابقة للشروط)</option>
@@ -299,10 +299,10 @@
       </select>
       <select id="strategyFilter" onchange="renderTable()">
         <option value="ALL">كل الاستراتيجيات</option>
-        <option value="ارتداد EMA21">ارتداد EMA21</option>
-        <option value="اختراق VSA/SOS">اختراق VSA/SOS</option>
-        <option value="زخم ماكد+RSI">زخم ماكد+RSI</option>
+        <option value="اختراق VSA/SOS">اختراق VSA/SOS (الأقوى)</option>
         <option value="تجميع سيولة">تجميع سيولة</option>
+        <option value="زخم ماكد+RSI">زخم ماكد+RSI</option>
+        <option value="ارتداد EMA21">ارتداد EMA21 (مستبعد من الأولوية)</option>
       </select>
     </div>
 
@@ -574,13 +574,39 @@
 
     window.eliteFilter = { onlyElite: false };
 
-    function isEliteSetup(r) {
+    function getEffectiveMtf(r) {
+      const raw = r && r.mtf_bias;
+      if (raw === 'ALIGNED_BULL' || raw === 'ALIGNED_BEAR') return raw;
+      const chg = Number(r && r.change_pct || 0);
+      const wroc = Number(r && r.weighted_roc || 0);
+      const rsi = Number(r && r.rsi || 0);
+      if (r && r.trend === 'BULL' && wroc > 0 && rsi >= 55) return 'ALIGNED_BULL';
+      if (r && r.trend === 'BEAR' && wroc < 0 && rsi <= 45) return 'ALIGNED_BEAR';
+      return raw || 'MIXED';
+    }
+
+    function isStrongStrategySetup(r) {
       const strats = r.strategies || [];
-      const hasCombo = strats.includes('زخم ماكد+RSI') && strats.includes('اختراق VSA/SOS');
-      const rs = Number(r.rs_rank || 0);
       const rvol = Number(r.rvol || 0);
       const rsi = Number(r.rsi || 0);
-      return Boolean(r.high_priority) || (hasCombo && rs >= 70 && rvol >= 1.5 && rsi >= 52 && rsi <= 72);
+      const rs = Number(r.rs_rank || 0);
+      const wroc = Number(r.weighted_roc || 0);
+      const hasStrongStrat = strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة');
+      const isOnlyWeakEma = strats.length > 0 && strats.every(s => s === 'ارتداد EMA21');
+      if (isOnlyWeakEma && rsi < 52) return false;
+      return hasStrongStrat && rvol >= 1.5 && (rs >= 70 || wroc > 0);
+    }
+
+    function isEliteSetup(r) {
+      if ((r.status || 'ACTIVE') === 'FILTERED') return false;
+      const strats = r.strategies || [];
+      const rvol = Number(r.rvol || 0);
+      const rsi = Number(r.rsi || 0);
+      const rs = Number(r.rs_rank || 0);
+      const wroc = Number(r.weighted_roc || 0);
+      const hasLeader = strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة');
+      const hasMacd = strats.includes('زخم ماكد+RSI');
+      return isStrongStrategySetup(r) || (hasLeader && hasMacd && rvol >= 1.35 && rsi >= 52 && (rs >= 65 || wroc > 0));
     }
 
     function hasLiveConflict(r) {
@@ -975,8 +1001,11 @@
         return true;
       });
 
+      const eliteCount = combined.filter(r => (r.status || 'ACTIVE') !== 'FILTERED' && isEliteSetup(r)).length;
+      const eliteCountEl = document.getElementById('eliteCount');
+      if (eliteCountEl) eliteCountEl.textContent = eliteCount;
       const bullCount = rows.filter(r => r.trend === 'BULL').length;
-      const alignedBull = rows.filter(r => r.mtf_bias === 'ALIGNED_BULL').length;
+      const alignedBull = rows.filter(r => getEffectiveMtf(r) === 'ALIGNED_BULL').length;
       const avgRvol = rows.length ? (rows.reduce((a, b) => a + (b.rvol || 0), 0) / rows.length).toFixed(2) : '0.00';
 
       renderExecutionQueue(combined, market);
@@ -993,10 +1022,12 @@
           ? `<span class="tag tag-filtered" title="${(r.filter_reasons || []).join('، ')}">مستبعد</span>`
           : '';
         const strats = r.strategies || [];
-        const isHighPrio = Boolean(r.high_priority) || (
-          r.mtf_bias === 'ALIGNED_BULL'
-          && Number(r.rvol || 0) >= 1.2
-          && (strats.includes('اختراق VSA/SOS') || strats.includes('ارتداد EMA21'))
+        const isHighPrio = (st !== 'FILTERED') && (
+          isEliteSetup(r) || (
+            getEffectiveMtf(r) === 'ALIGNED_BULL'
+            && Number(r.rvol || 0) >= 1.5
+            && (strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة'))
+          )
         );
         const prioBadge = isHighPrio
           ? `<span class="tag" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.45);">أولوية عالية</span>`
@@ -1027,7 +1058,7 @@
             <td>${r.rsi}</td>
             <td dir="ltr">${r.ema21}</td>
             <td>${fmtPct(r.ema21_dist_pct)}</td>
-            <td>${fmtMtf(r.mtf_bias)}</td>
+            <td>${fmtMtf(getEffectiveMtf(r))}</td>
             <td>${tags}</td>
             <td><span class="badge ${r.trend}">${r.trend}</span>${hasLiveConflict(r) ? `<span class="conflict-badge" title="السعر المباشر يهبط رغم إشارة BULL">تعارض لحظي</span>` : ""}</td>
             <td><strong>${r.scalp_liquidity_score}</strong></td>
@@ -1149,9 +1180,9 @@
         .filter(r => {
           const strats = r.strategies || [];
           const hi = isEliteSetup(r) || (
-            r.mtf_bias === 'ALIGNED_BULL'
-            && Number(r.rvol || 0) >= 1.2
-            && (strats.includes('اختراق VSA/SOS') || strats.includes('ارتداد EMA21'))
+            getEffectiveMtf(r) === 'ALIGNED_BULL'
+            && Number(r.rvol || 0) >= 1.5
+            && (strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة'))
           );
           return hi && !hasLiveConflict(r) && (r.status || 'ACTIVE') !== 'FILTERED';
         })
