@@ -178,10 +178,11 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     close_pos = (last_c - float(low.iloc[-1])) / rng
 
     if (
-        float(low.iloc[-1]) <= last_e * 1.015
+        float(low.iloc[-1]) <= last_e * 1.012
         and last_c > last_e
-        and close_pos >= 0.5
-        and float(low.iloc[-1]) >= float(low.iloc[-2]) * 0.985
+        and close_pos >= 0.55
+        and rsi >= 55
+        and float(low.iloc[-1]) >= float(low.iloc[-2]) * 0.99
     ):
         tags.append("ارتداد EMA21")
 
