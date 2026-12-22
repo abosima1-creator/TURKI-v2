@@ -75,6 +75,7 @@
     .exec-levels { color: var(--muted); font-size: 0.76rem; }
     .stale-badge { color: var(--watch); font-size: 0.72rem; margin-right: 4px; font-weight: 700; }
     .drift-badge { color: #38bdf8; font-size: 0.72rem; margin-right: 4px; }
+    .conflict-badge { background: rgba(239,68,68,0.2); color: #ef4444; border: 1px solid rgba(239,68,68,0.45); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; margin-right: 4px; }
     .risk-ledger {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;
       margin-bottom: 14px;
@@ -462,6 +463,13 @@
       const rvol = Number(r.rvol || 0);
       const rsi = Number(r.rsi || 0);
       return Boolean(r.high_priority) || (hasCombo && rs >= 70 && rvol >= 1.5 && rsi >= 52 && rsi <= 72);
+    }
+
+    function hasLiveConflict(r) {
+      if (!r || !r.is_live) return false;
+      const chg = Number(r.change_pct || 0);
+      const drift = Number(r.live_drift_pct || 0);
+      return r.trend === 'BULL' && (chg <= -2.0 || drift <= -2.0);
     }
 
     function toggleEliteOnly() {
@@ -875,7 +883,7 @@
             <td>${fmtPct(r.ema21_dist_pct)}</td>
             <td>${fmtMtf(r.mtf_bias)}</td>
             <td>${tags}</td>
-            <td><span class="badge ${r.trend}">${r.trend}</span></td>
+            <td><span class="badge ${r.trend}">${r.trend}</span>${hasLiveConflict(r) ? `<span class="conflict-badge" title="السعر المباشر يهبط رغم إشارة BULL">تعارض لحظي</span>` : ""}</td>
             <td><strong>${r.scalp_liquidity_score}</strong></td>
             <td>
               <button class="tv-btn sm-btn" onclick="event.stopPropagation(); openInTradingView('${r.symbol}', '${market}')">TV</button>
@@ -957,7 +965,7 @@
             && Number(r.rvol || 0) >= 1.2
             && (strats.includes('اختراق VSA/SOS') || strats.includes('ارتداد EMA21'))
           );
-          return hi && (r.status || 'ACTIVE') !== 'FILTERED';
+          return hi && !hasLiveConflict(r) && (r.status || 'ACTIVE') !== 'FILTERED';
         })
         .sort((a, b) => Number(b.scalp_liquidity_score || 0) - Number(a.scalp_liquidity_score || 0))
         .slice(0, 4);
