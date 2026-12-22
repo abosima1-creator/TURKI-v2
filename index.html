@@ -39,6 +39,21 @@
       transform: scale(var(--radar-scale));
       transform-origin: top right;
     }
+    .workspace.split-active:not(.chart-expanded) .radar-col {
+      flex: 1 1 0;
+      width: auto;
+    }
+    .workspace.split-active:not(.chart-expanded) .chart-panel {
+      display: block;
+      flex: 0 0 var(--chart-width);
+      width: var(--chart-width);
+      margin-top: 0;
+      position: sticky;
+      top: 14px;
+    }
+    .chart-panel.closed-panel {
+      display: none !important;
+    }
     .workspace.split-active .chart-panel {
       display: block;
       flex: 0 0 var(--chart-width);
@@ -330,6 +345,7 @@
       <button class="tv-btn" id="quickTvBtn">فتح الرمز مباشرة في TradingView</button>
       <button class="tc-btn" id="quickTcBtn">فتح الرمز مباشرة في تكرتشارت</button>
     </div>
+    </div>
 
     <section class="chart-panel" id="chartPanel">
       <div class="chart-header">
@@ -349,7 +365,6 @@
       <div id="tvWidgetContainer"></div>
       <div id="chartContainer"></div>
     </section>
-    </div>
   </div>
 
   <script>
@@ -644,7 +659,12 @@
           osc.start(now + idx * 0.14);
           osc.stop(now + idx * 0.14 + 0.38);
         });
-      } catch (_) {}
+      } catch (_) {
+        const container = document.getElementById('chartContainer');
+        if (container && !container.innerHTML.trim()) {
+          container.innerHTML = '<div class="meta" style="padding:16px;">لا تتوفر ملفات chart_data محلية لهذا السهم حالياً — استخدم شارت TradingView المدمج.</div>';
+        }
+      }
     }
 
     function updateSoundButtonUI() {
@@ -1074,6 +1094,7 @@
       window.appState.currentMarket = market || window.appState.market;
 
       const panel = document.getElementById('chartPanel');
+      panel.classList.remove('closed-panel');
       panel.style.display = 'block';
       document.getElementById('chartTitle').textContent = `شارت ${symbol} — ${nameAr}`;
       document.getElementById('chartMeta').textContent = ' • TradingView مدمج (يبدّل السهم فوراً)';
@@ -1223,6 +1244,11 @@
 
       document.documentElement.style.setProperty('--font-scale', fontScale);
       document.documentElement.style.setProperty('--radar-scale', radarScale);
+      const radarCol = document.getElementById('radarCol');
+      if (radarCol) {
+        const s = parseFloat(radarScale) || 1;
+        radarCol.style.marginBottom = s < 1 ? `${Math.round((s - 1) * 280)}px` : '0px';
+      }
       document.documentElement.style.setProperty('--chart-width', chartWidth);
       document.documentElement.style.setProperty('--chart-height', chartHeight);
 
@@ -1282,7 +1308,10 @@
 
     function toggleChartExpand() {
       const panel = document.getElementById('chartPanel');
-      if (panel) panel.style.display = 'block';
+      if (panel) {
+        panel.classList.remove('closed-panel');
+        panel.style.display = 'block';
+      }
       window.appState.chartExpanded = !window.appState.chartExpanded;
       syncChartExpandUI();
     }
@@ -1290,7 +1319,11 @@
     function closeChart() {
       window.appState.chartExpanded = false;
       syncChartExpandUI();
-      document.getElementById('chartPanel').style.display = 'none';
+      const panel = document.getElementById('chartPanel');
+      if (panel) {
+        panel.classList.add('closed-panel');
+        panel.style.display = 'none';
+      }
     }
 
     initUiPreferences();
