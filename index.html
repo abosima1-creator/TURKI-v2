@@ -16,10 +16,60 @@
       --bull: #22c55e;
       --watch: #f59e0b;
       --bear: #ef4444;
+      --font-scale: 1;
+      --radar-scale: 1;
+      --chart-width: 44%;
+      --chart-height: 540px;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
-    .container { max-width: 1380px; margin: 0 auto; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; font-size: calc(15px * var(--font-scale)); }
+    .container { max-width: 1580px; margin: 0 auto; }
+    .scale-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 12px; font-size: 0.85em;
+    }
+    .scale-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+    .scale-bar select { padding: 5px 9px; font-size: 0.86em; }
+    .workspace {
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .radar-col {
+      flex: 1 1 auto; min-width: 0;
+      transform: scale(var(--radar-scale));
+      transform-origin: top right;
+    }
+    .workspace.split-active .chart-panel {
+      display: block;
+      flex: 0 0 var(--chart-width);
+      width: var(--chart-width);
+      margin-top: 0;
+      position: sticky;
+      top: 14px;
+    }
+    .workspace.chart-expanded .radar-col {
+      display: none;
+    }
+    .workspace.chart-expanded .chart-panel,
+    .workspace.split-active.chart-expanded .chart-panel {
+      display: block;
+      flex: 1 1 100%;
+      width: 100%;
+      max-width: 100%;
+      position: static;
+      margin-top: 0;
+    }
+    .workspace.chart-expanded #tvWidgetContainer,
+    .workspace.chart-expanded #chartContainer {
+      height: calc(100vh - 210px);
+      min-height: 520px;
+    }
+    @media (max-width: 1120px) {
+      .workspace { flex-direction: column; }
+      .workspace.split-active .chart-panel {
+        flex: 1 1 auto; width: 100%; position: static;
+      }
+    }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
     h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
     .meta { font-size: 0.85rem; color: var(--muted); }
@@ -123,7 +173,8 @@
       border-radius: 12px; padding: 14px; display: none;
     }
     .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
-    #chartContainer { width: 100%; height: 380px; }
+    #chartContainer { width: 100%; height: var(--chart-height); }
+    #tvWidgetContainer { width: 100%; height: var(--chart-height); display: none; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -149,6 +200,49 @@
       <button onclick="clearFinnhubKey()">إيقاف</button>
       <span class="meta" id="liveStatus">غير مفعّل (السوق السعودي يُفتح لحظياً عبر تكرتشارت)</span>
     </div>
+
+    <div class="scale-bar" id="scaleBar">
+      <span><strong>تنسيق الحجم والتخطيط:</strong></span>
+      <label>
+        الخط:
+        <select id="fontScaleSel" onchange="applyUiPreferences()">
+          <option value="0.9">صغير (90%)</option>
+          <option value="1" selected>متوسط (100%)</option>
+          <option value="1.12">كبير (112%)</option>
+          <option value="1.25">كبير جداً (125%)</option>
+        </select>
+      </label>
+      <label>
+        حجم الرادار:
+        <select id="radarScaleSel" onchange="applyUiPreferences()">
+          <option value="0.88">مضغوط (88%)</option>
+          <option value="0.94">مريح (94%)</option>
+          <option value="1" selected>قياسي (100%)</option>
+          <option value="1.06">مكبّر (106%)</option>
+        </select>
+      </label>
+      <label>
+        عرض الشارت الجانبي:
+        <select id="chartWidthSel" onchange="applyUiPreferences()">
+          <option value="36%">36%</option>
+          <option value="44%" selected>44%</option>
+          <option value="52%">52%</option>
+        </select>
+      </label>
+      <label>
+        ارتفاع الشارت:
+        <select id="chartHeightSel" onchange="applyUiPreferences()">
+          <option value="440px">440px</option>
+          <option value="540px" selected>540px</option>
+          <option value="680px">680px</option>
+        </select>
+      </label>
+      <button id="btnLayoutMode" onclick="toggleLayoutMode()">الشارت: يسار الرادار</button>
+      <button onclick="resetUiPreferences()">إعادة الضبط</button>
+    </div>
+
+    <div class="workspace split-active" id="workspaceBox">
+      <div class="radar-col" id="radarCol">
 
     <div class="add-bar">
       <span><strong>إضافة سهم للقائمة:</strong></span>
@@ -244,13 +338,18 @@
           <span class="meta" id="chartMeta"></span>
         </div>
         <div class="controls" style="margin:0;">
-          <button class="tv-btn" onclick="openInTradingView(window.appState.currentSym, window.appState.currentMarket)">فتح في TradingView</button>
-          <button class="tc-btn" id="btnTickerChart" onclick="openInTickerChart(window.appState.currentSym)">فتح في تكرتشارت</button>
+          <button id="btnTvEmbed" class="active" onclick="switchChartMode('tv')">شارت TradingView (مدمج)</button>
+          <button id="btnLocalChart" onclick="switchChartMode('local')">شموع الرادار (محلي)</button>
+          <button id="btnExpandChart" onclick="toggleChartExpand()">تكبير الشارت</button>
+          <button class="tv-btn" onclick="openInTradingView(window.appState.currentSym, window.appState.currentMarket)">تبويب TV</button>
+          <button class="tc-btn" id="btnTickerChart" onclick="openInTickerChart(window.appState.currentSym)">تكرتشارت</button>
           <button onclick="closeChart()">إغلاق الشارت</button>
         </div>
       </div>
+      <div id="tvWidgetContainer"></div>
       <div id="chartContainer"></div>
     </section>
+    </div>
   </div>
 
   <script>
@@ -262,6 +361,8 @@
       chart: null,
       currentSym: '',
       currentMarket: 'SA',
+      chartMode: 'tv',
+      chartExpanded: false,
       finnhubKey: localStorage.getItem('FINNHUB_KEY') || '',
       timerId: null,
       rateLimitUntil: 0,
@@ -603,26 +704,40 @@
       return added;
     }
 
+    window._tvWin = null;
     function openInTradingView(symbol, market) {
       if (!symbol) return;
       const clean = symbol.toUpperCase().replace('.SR', '');
       const tvSym = market === 'SA' ? `TADAWUL:${clean}` : clean;
       const url = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}`;
-      const win = window.open(url, 'turki_tv_tab');
-      if (win) {
-        try { win.location.href = url; } catch (_) {}
-        win.focus();
+      if (window._tvWin && !window._tvWin.closed) {
+        try {
+          window._tvWin.location.replace(url);
+          window._tvWin.focus();
+          return;
+        } catch (_) {}
+      }
+      window._tvWin = window.open(url, 'turki_tv_tab', 'noopener=no');
+      if (window._tvWin) {
+        try { window._tvWin.focus(); } catch (_) {}
       }
     }
 
+    window._tcWin = null;
     function openInTickerChart(symbol) {
       if (!symbol) return;
       const clean = symbol.toUpperCase().replace('.SR', '');
       const url = `https://www.tickerchart.net/app/ar/stock/${encodeURIComponent(clean)}`;
-      const win = window.open(url, 'turki_tc_tab');
-      if (win) {
-        try { win.location.href = url; } catch (_) {}
-        win.focus();
+      if (window._tcWin && !window._tcWin.closed) {
+        try {
+          window._tcWin.location.replace(url);
+          window._tcWin.focus();
+          return;
+        } catch (_) {}
+      }
+      window._tcWin = window.open(url, 'turki_tc_tab', 'noopener=no');
+      if (window._tcWin) {
+        try { window._tcWin.focus(); } catch (_) {}
       }
     }
 
@@ -916,6 +1031,44 @@
       }
     }
 
+    function renderTradingViewEmbed(symbol, market) {
+      const box = document.getElementById('tvWidgetContainer');
+      if (!box || !symbol) return;
+      const clean = String(symbol).toUpperCase().replace('.SR', '');
+      const tvSym = market === 'SA' ? `TADAWUL:${clean}` : clean;
+      const params = new URLSearchParams({
+        symbol: tvSym,
+        interval: '15',
+        theme: 'dark',
+        style: '1',
+        locale: 'ar_AE',
+        timezone: market === 'SA' ? 'Asia/Riyadh' : 'America/New_York',
+        withdateranges: '1',
+        allow_symbol_change: '1',
+        save_image: '0'
+      });
+      box.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?${params.toString()}" style="width:100%;height:100%;border:0;" allowtransparency="true" scrolling="no" allowfullscreen></iframe>`;
+    }
+
+    function switchChartMode(mode) {
+      window.appState.chartMode = mode;
+      const tvBox = document.getElementById('tvWidgetContainer');
+      const localBox = document.getElementById('chartContainer');
+      const btnTv = document.getElementById('btnTvEmbed');
+      const btnLocal = document.getElementById('btnLocalChart');
+      if (btnTv) btnTv.classList.toggle('active', mode === 'tv');
+      if (btnLocal) btnLocal.classList.toggle('active', mode === 'local');
+
+      if (mode === 'tv') {
+        if (localBox) localBox.style.display = 'none';
+        if (tvBox) tvBox.style.display = 'block';
+        renderTradingViewEmbed(window.appState.currentSym, window.appState.currentMarket);
+      } else {
+        if (tvBox) tvBox.style.display = 'none';
+        if (localBox) localBox.style.display = 'block';
+      }
+    }
+
     async function openStockChart(symbol, nameAr, market) {
       window.appState.currentSym = symbol;
       window.appState.currentMarket = market || window.appState.market;
@@ -923,10 +1076,12 @@
       const panel = document.getElementById('chartPanel');
       panel.style.display = 'block';
       document.getElementById('chartTitle').textContent = `شارت ${symbol} — ${nameAr}`;
-      document.getElementById('chartMeta').textContent = ' جاري التحميل...';
+      document.getElementById('chartMeta').textContent = ' • TradingView مدمج (يبدّل السهم فوراً)';
 
       const tcBtn = document.getElementById('btnTickerChart');
       if (tcBtn) tcBtn.style.display = window.appState.currentMarket === 'SA' ? 'inline-block' : 'none';
+
+      switchChartMode(window.appState.chartMode || 'tv');
 
       try {
         const res = await fetch(`chart_data/${symbol}.json?t=` + Date.now());
@@ -934,7 +1089,9 @@
         const payload = await res.json();
         const candles = payload.candles || [];
         const mtfLabel = payload.mtf_bias ? ` • MTF: ${payload.mtf_bias}` : '';
-        document.getElementById('chartMeta').textContent = ` (فاصل ${payload.timeframe || '15m'} • ${candles.length} شمعة${mtfLabel})`;
+        if (window.appState.chartMode === 'local') {
+          document.getElementById('chartMeta').textContent = ` (فاصل ${payload.timeframe || '15m'} • ${candles.length} شمعة${mtfLabel})`;
+        }
 
         const container = document.getElementById('chartContainer');
         container.innerHTML = '';
@@ -944,7 +1101,7 @@
             layout: { background: { color: '#0b1220' }, textColor: '#cbd5e1' },
             grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
             width: container.clientWidth,
-            height: 380,
+            height: 420,
           });
           const series = chart.addCandlestickSeries({
             upColor: '#22c55e', downColor: '#ef4444',
@@ -957,10 +1114,9 @@
         } else {
           container.innerHTML = '<div class="meta">لا تتوفر شموع كافية لهذا السهم حالياً.</div>';
         }
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } catch (e) {
-        document.getElementById('chartMeta').textContent = ' تعذر تحميل بيانات الشارت السريع — استخدم أزرار TradingView أو تكرتشارت أعلاه.';
-      }
+      } catch (_) {}
+
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
 
@@ -1047,10 +1203,97 @@
       }
     }
 
+    const UI_PREF_KEY = 'TURKI_UI_PREFS_V1';
+
+    function getUiPrefs() {
+      try {
+        return JSON.parse(localStorage.getItem(UI_PREF_KEY) || '{}') || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function applyUiPreferences() {
+      const fontScale = document.getElementById('fontScaleSel')?.value || '1';
+      const radarScale = document.getElementById('radarScaleSel')?.value || '1';
+      const chartWidth = document.getElementById('chartWidthSel')?.value || '44%';
+      const chartHeight = document.getElementById('chartHeightSel')?.value || '540px';
+      const prefs = getUiPrefs();
+      const sideBySide = prefs.sideBySide !== false;
+
+      document.documentElement.style.setProperty('--font-scale', fontScale);
+      document.documentElement.style.setProperty('--radar-scale', radarScale);
+      document.documentElement.style.setProperty('--chart-width', chartWidth);
+      document.documentElement.style.setProperty('--chart-height', chartHeight);
+
+      const ws = document.getElementById('workspaceBox');
+      const btn = document.getElementById('btnLayoutMode');
+      if (ws) ws.classList.toggle('split-active', sideBySide);
+      if (btn) {
+        btn.textContent = sideBySide ? 'الشارت: يسار الرادار' : 'الشارت: أسفل الرادار';
+        btn.classList.toggle('active', sideBySide);
+      }
+
+      localStorage.setItem(UI_PREF_KEY, JSON.stringify({
+        fontScale, radarScale, chartWidth, chartHeight, sideBySide
+      }));
+    }
+
+    function toggleLayoutMode() {
+      const prefs = getUiPrefs();
+      prefs.sideBySide = prefs.sideBySide === false ? true : false;
+      localStorage.setItem(UI_PREF_KEY, JSON.stringify(prefs));
+      applyUiPreferences();
+    }
+
+    function resetUiPreferences() {
+      localStorage.removeItem(UI_PREF_KEY);
+      if (document.getElementById('fontScaleSel')) document.getElementById('fontScaleSel').value = '1';
+      if (document.getElementById('radarScaleSel')) document.getElementById('radarScaleSel').value = '1';
+      if (document.getElementById('chartWidthSel')) document.getElementById('chartWidthSel').value = '44%';
+      if (document.getElementById('chartHeightSel')) document.getElementById('chartHeightSel').value = '540px';
+      applyUiPreferences();
+    }
+
+    function initUiPreferences() {
+      const prefs = getUiPrefs();
+      if (prefs.fontScale && document.getElementById('fontScaleSel')) document.getElementById('fontScaleSel').value = prefs.fontScale;
+      if (prefs.radarScale && document.getElementById('radarScaleSel')) document.getElementById('radarScaleSel').value = prefs.radarScale;
+      if (prefs.chartWidth && document.getElementById('chartWidthSel')) document.getElementById('chartWidthSel').value = prefs.chartWidth;
+      if (prefs.chartHeight && document.getElementById('chartHeightSel')) document.getElementById('chartHeightSel').value = prefs.chartHeight;
+      applyUiPreferences();
+    }
+
+    function syncChartExpandUI() {
+      const ws = document.getElementById('workspaceBox');
+      const btn = document.getElementById('btnExpandChart');
+      const expanded = Boolean(window.appState.chartExpanded);
+      if (ws) ws.classList.toggle('chart-expanded', expanded);
+      if (btn) {
+        btn.textContent = expanded ? 'تصغير الشارت' : 'تكبير الشارت';
+        btn.classList.toggle('active', expanded);
+      }
+      if (window.appState.chart && document.getElementById('chartContainer')) {
+        try {
+          window.appState.chart.applyOptions({ width: document.getElementById('chartContainer').clientWidth });
+        } catch (_) {}
+      }
+    }
+
+    function toggleChartExpand() {
+      const panel = document.getElementById('chartPanel');
+      if (panel) panel.style.display = 'block';
+      window.appState.chartExpanded = !window.appState.chartExpanded;
+      syncChartExpandUI();
+    }
+
     function closeChart() {
+      window.appState.chartExpanded = false;
+      syncChartExpandUI();
       document.getElementById('chartPanel').style.display = 'none';
     }
 
+    initUiPreferences();
     document.getElementById('btnSA').classList.toggle('active', window.appState.market === 'SA');
     document.getElementById('btnUS').classList.toggle('active', window.appState.market === 'US');
     updateSoundButtonUI();
@@ -1058,6 +1301,12 @@
     updateFavCountUI();
     renderCustomChips();
     loadSignals();
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && window.appState.chartExpanded) {
+        window.appState.chartExpanded = false;
+        syncChartExpandUI();
+      }
+    });
   </script>
   <script src="upgrade.js"></script>
 </body>
