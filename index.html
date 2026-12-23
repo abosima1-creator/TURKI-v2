@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=rZmG5s2AlsDaDBiKQPCePF8s0jmu8d_kgCkA-acRgCxnN0hxFYUvZ2X2AwdxzJjjTau2nkAISBhCDhOJCkzspx2FhkuN8i9G3Y2aC-5WJXvWmwTzyrsowazCIIMOXMxax4-oN-FdSRulk67De2gQW2Z07IEm0xtQCmI-cm7kp4eOnSRgjbTHQlaKNCSLtLm8oXG0ooY8gKqQ5EtPxP-gdl87yBt1GlRKO5nKr-uQqTF_GjnWkL-aD5IvG-Jm-4nEVkoaZ5Xr2km0JJFwDxpZjLnbK0sBASstXuXLj0USxxLmnEvGoBxbwSE5BHOZxVvx" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBelpUYzRNekl5TURnMlpHVmlPVFZtTURBd05qWXpORFkxTWpReU5tSTNaVEEwWVRRMFpUY3hOVFF3TURNd1lXVVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=5sYzDrff0eP7iNnIQzTVDhOYWQjS5QWKfH1UJlNKriqOTHDRE1kJNaT5RErRGhUGtYH5DSUjc-DHXpjsp1nz_lTR3x2J_3qPPs8LVP6Nch2gkVMShBdZ2-0XSDFsxwjbiixxIvIYrPOldx-aj4vEwIDwoWXGIgJBtUaAJd1CXOZUAxEY_jNEYKXuaWvZEMGPyrg9SiRm8yVIuq8hFo2U_vWRPV8DGpr9Ut8l86um3On6CuuDu7Qh-lIZzwzEzrrGYNmsbgbOWjkvknYrmNkG8gX56kFXpygTmmo4IhcxhZmKzw0D98afCTOKQpSet-ig" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCaFlqZzBNelF6T1dReFlqUTVZMkkxTURBd05qWXpORFkzTWpFd1lUUTBNVEEwWVRRME1qSTNZV013Wm1Zd1kyVVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -626,7 +626,7 @@
       if (!r || !r.is_live) return false;
       const chg = Number(r.change_pct || 0);
       const drift = Number(r.live_drift_pct || 0);
-      return r.trend === 'BULL' && (chg <= -2.0 || drift <= -2.0);
+      return r.trend === 'BULL' && (chg <= -1.0 || drift <= -1.5);
     }
 
     function toggleEliteOnly() {
@@ -1147,12 +1147,15 @@
     function recordRadarAuditSnapshot(market, rows, updatedAt) {
       if (!Array.isArray(rows) || !rows.length) return;
       const existing = loadAuditRows();
-      const seen = new Set(existing.map(x => x._dedupe));
+      const idxByKey = new Map();
+      existing.forEach((row, i) => {
+        if (row && row._dedupe) idxByKey.set(row._dedupe, i);
+      });
       const nowIso = new Date().toISOString();
-      let added = 0;
+      let changed = 0;
 
       for (const r of rows) {
-        const sym = String(r.symbol || '').trim();
+        const sym = String(r.symbol || '').trim().toUpperCase();
         if (!sym) continue;
         const baseStatus = r.status || 'ACTIVE';
         const conflict = hasLiveConflict(r);
@@ -1160,23 +1163,34 @@
         const strats = Array.isArray(r.strategies) ? r.strategies : [];
         const primaryStrat = strats[0] || '';
         const priceNum = Number(r.price);
-        const priceBucket = Number.isFinite(priceNum) && priceNum > 0 ? priceNum.toFixed(2) : 'na';
+        const emaNum = Number(r.ema21);
         const driftNum = Number(r.live_drift_pct || 0);
         const ms = r.micro_scalp || {};
-        const emaNum = Number(r.ema21 || 0);
-        const stopRef = (ms.micro_stop != null) ? ms.micro_stop : (emaNum > 0 ? (emaNum * 0.985).toFixed(2) : '');
-        const tp1Ref = (ms.micro_tp1 != null) ? ms.micro_tp1 : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.015).toFixed(2) : '');
-        const tp2Ref = (ms.micro_tp2 != null) ? ms.micro_tp2 : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.03).toFixed(2) : '');
+
+        let emaDist = r.ema21_dist_pct;
+        if ((emaDist === '' || emaDist === null || emaDist === undefined) && Number.isFinite(priceNum) && priceNum > 0 && Number.isFinite(emaNum) && emaNum > 0) {
+          emaDist = Number((((priceNum - emaNum) / emaNum) * 100).toFixed(2));
+        }
+
+        const stopRef = (ms.micro_stop != null && ms.micro_stop !== '')
+          ? ms.micro_stop
+          : (Number.isFinite(emaNum) && emaNum > 0 ? (emaNum * 0.985).toFixed(2) : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 0.97).toFixed(2) : ''));
+        const tp1Ref = (ms.micro_tp1 != null && ms.micro_tp1 !== '')
+          ? ms.micro_tp1
+          : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.015).toFixed(2) : '');
+        const tp2Ref = (ms.micro_tp2 != null && ms.micro_tp2 !== '')
+          ? ms.micro_tp2
+          : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.03).toFixed(2) : '');
+
         const reason = conflict
-          ? `CONFLICT_BULL_DRIFT_${driftNum}`
-          : (Array.isArray(r.filter_reasons) && r.filter_reasons[0]) ? r.filter_reasons[0] : '';
+          ? `CONFLICT_BULL_CHG_${Number(r.change_pct || 0)}_DRIFT_${driftNum}`
+          : (baseStatus === 'CUSTOM_LOCAL'
+            ? 'CUSTOM_LOCAL_NO_SCAN'
+            : ((Array.isArray(r.filter_reasons) && r.filter_reasons[0]) ? r.filter_reasons[0] : ''));
         const source = r.is_live ? (market === 'US' ? 'finnhub' : 'yahoo') : 'signals_json';
 
-        const dedupe = `${market}|${sym}|${r.trend || ''}|${primaryStrat}|${status}|${priceBucket}`;
-        if (seen.has(dedupe)) continue;
-        seen.add(dedupe);
-
-        existing.push({
+        const dedupe = `${market}|${sym}|${status}|${primaryStrat}`;
+        const record = {
           _dedupe: dedupe,
           ts_iso: nowIso,
           radar_updated_at: updatedAt || '',
@@ -1192,7 +1206,7 @@
           w_roc: r.weighted_roc ?? '',
           rs_rank: r.rs_rank ?? '',
           rsi: r.rsi ?? '',
-          ema21_dist_pct: r.ema21_dist_pct ?? '',
+          ema21_dist_pct: emaDist ?? '',
           price: r.price ?? '',
           change_pct: r.change_pct ?? '',
           is_live: r.is_live ? 1 : 0,
@@ -1203,16 +1217,28 @@
           tp1: tp1Ref,
           tp2: tp2Ref,
           filter_reason: reason
-        });
-        added++;
+        };
+
+        if (idxByKey.has(dedupe)) {
+          const existingIdx = idxByKey.get(dedupe);
+          const prevRow = existing[existingIdx];
+          const isUpgrade = Number(record.is_live) >= Number(prevRow.is_live || 0);
+          if (isUpgrade) {
+            existing[existingIdx] = record;
+            changed++;
+          }
+        } else {
+          idxByKey.set(dedupe, existing.length);
+          existing.push(record);
+          changed++;
+        }
       }
 
-      if (added > 0) {
+      if (changed > 0) {
         const trimmed = existing.slice(-window.radarAuditLog.maxRows);
         try {
           localStorage.setItem(window.radarAuditLog.key, JSON.stringify(trimmed));
         } catch (_) {
-          // If storage quota is tight, keep only the newest 200 rows
           const compact = trimmed.slice(-200);
           try { localStorage.setItem(window.radarAuditLog.key, JSON.stringify(compact)); } catch (__) {}
         }
@@ -1227,7 +1253,11 @@
 
     function exportRadarAuditCsv() {
       const rows = loadAuditRows();
-      if (!rows.length) return;
+      if (!rows.length) {
+        const el = document.getElementById('updatedAt');
+        if (el) el.textContent = 'سجل CSV فارغ حالياً — انتظر اكتمال تحميل البيانات ثم أعد التصدير.';
+        return;
+      }
       const headers = [
         'ts_iso', 'radar_updated_at', 'market', 'symbol', 'status',
         'primary_strategy', 'strategies_all', 'trend', 'mtf_bias',
@@ -1239,7 +1269,7 @@
         headers.join(','),
         ...rows.map(r => headers.map(h => csvEscape(r[h])).join(','))
       ];
-      const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([String.fromCharCode(0xFEFF) + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
