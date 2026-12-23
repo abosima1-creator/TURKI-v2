@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=QhNYKh83gGGnnqDvoHhws603acyILqq1tuUwemS6dDsWkMqdggkSXdOXVmb0HTMYda28APdOAXP0-eZOIFUl3gprcge-NXZ0G9wlf5E4BgsFA_c8zmCbVe1pIbvg5DpNrQM8p88Jjs7VMi5ew79IcI-N-vdQT4iD-SyK-Kp-qloyLBzslsU0V7fnMxX3XXt2HcBTtfQipT8Q3TgZSeeG-wlJBzizOkkQZk4rfPYsP3KlqxD5U46A_RqLPkyYG8IvKfr7wWnBwa7YoI6KUW72hv1u4tIKl-N5u1svYB_X5X3YoPhithYik9Chn4RU5EC7" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBek1qazBZalUyTlRNM01qZG1NR0kxTURBd05qWXpORFZrTm1Ka09HVmtaREF5TWpkaVptTXlPV016TWpnelkyUVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=ffIURZTyE2PeAkmFDqrkAMwNkB5ks1xqSv0MeKfLT0C2oniQECt_4lNfW0LH25CrB7NqIIShNhmy85mn7RRpcUB6G_xXZY8K7vH-JPC0xwzwKuH1aYyHwx6onvK0Jx6Ohs6qPx1S4WXE7MgboAnSG5E7MTKvaQHJK78y0OHBhECSfw9A63AossoSi7EXtb8x_JwEoEtnCnSo2UvvSwDzvu1F0ecFasSfPoiV0kF0xKMEDNhwgCz2M5BfgxnHzWWrAMW2h8aFGxhlmuDSc6s9OpfLeWnzUscyxfcSXdZ6ZMmLDrtFYFdIOqNaeXvv2CzW" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBd09ERXlNamN6TWpSa01HUmlaV1V5TURBd05qWXpORFl5TWpJek56YzJOVEEwWVRRM05qSmtZbVl6TkRFNVpEY1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -212,6 +212,8 @@
           <option value="60000">60ث</option>
         </select>
         <button onclick="forceRadarTick()">تحديث الآن</button>
+        <button id="btnExportCsv" onclick="exportRadarAuditCsv()">تصدير CSV (0)</button>
+        <button onclick="clearRadarAuditLog()" title="تفريغ سجل الجلسة بعد المراجعة">تفريغ السجل</button>
       </div>
     </header>
 
@@ -965,7 +967,8 @@
       const ms = parseInt(msStr, 10) || 30000;
       window.appState.radarIntervalMs = ms;
       localStorage.setItem('TURKI_RADAR_INTERVAL', String(ms));
-      updateRadarAutoUI();
+      updateAuditCountUI();
+    updateRadarAutoUI();
       startRadarAutoLoop();
     }
 
@@ -1114,6 +1117,138 @@
       return '<span class="mtf mtf-mix">مختلط</span>';
     }
 
+
+    window.radarAuditLog = {
+      key: 'TURKI_RADAR_AUDIT_V1',
+      maxRows: 500
+    };
+
+    function loadAuditRows() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(window.radarAuditLog.key) || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function updateAuditCountUI(countOverride) {
+      const btn = document.getElementById('btnExportCsv');
+      if (!btn) return;
+      const n = typeof countOverride === 'number' ? countOverride : loadAuditRows().length;
+      btn.textContent = `تصدير CSV (${n})`;
+    }
+
+    function clearRadarAuditLog() {
+      localStorage.removeItem(window.radarAuditLog.key);
+      updateAuditCountUI(0);
+    }
+
+    function recordRadarAuditSnapshot(market, rows, updatedAt) {
+      if (!Array.isArray(rows) || !rows.length) return;
+      const existing = loadAuditRows();
+      const seen = new Set(existing.map(x => x._dedupe));
+      const nowIso = new Date().toISOString();
+      let added = 0;
+
+      for (const r of rows) {
+        const sym = String(r.symbol || '').trim();
+        if (!sym) continue;
+        const baseStatus = r.status || 'ACTIVE';
+        const conflict = hasLiveConflict(r);
+        const status = conflict ? 'CONFLICT' : baseStatus;
+        const strats = Array.isArray(r.strategies) ? r.strategies : [];
+        const primaryStrat = strats[0] || '';
+        const priceNum = Number(r.price);
+        const priceBucket = Number.isFinite(priceNum) && priceNum > 0 ? priceNum.toFixed(2) : 'na';
+        const driftNum = Number(r.live_drift_pct || 0);
+        const ms = r.micro_scalp || {};
+        const emaNum = Number(r.ema21 || 0);
+        const stopRef = (ms.micro_stop != null) ? ms.micro_stop : (emaNum > 0 ? (emaNum * 0.985).toFixed(2) : '');
+        const tp1Ref = (ms.micro_tp1 != null) ? ms.micro_tp1 : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.015).toFixed(2) : '');
+        const tp2Ref = (ms.micro_tp2 != null) ? ms.micro_tp2 : (Number.isFinite(priceNum) && priceNum > 0 ? (priceNum * 1.03).toFixed(2) : '');
+        const reason = conflict
+          ? `CONFLICT_BULL_DRIFT_${driftNum}`
+          : (Array.isArray(r.filter_reasons) && r.filter_reasons[0]) ? r.filter_reasons[0] : '';
+        const source = r.is_live ? (market === 'US' ? 'finnhub' : 'yahoo') : 'signals_json';
+
+        const dedupe = `${market}|${sym}|${r.trend || ''}|${primaryStrat}|${status}|${priceBucket}`;
+        if (seen.has(dedupe)) continue;
+        seen.add(dedupe);
+
+        existing.push({
+          _dedupe: dedupe,
+          ts_iso: nowIso,
+          radar_updated_at: updatedAt || '',
+          market,
+          symbol: sym,
+          status,
+          primary_strategy: primaryStrat,
+          strategies_all: strats.join(' | '),
+          trend: r.trend || '',
+          mtf_bias: getEffectiveMtf(r),
+          score: r.scalp_liquidity_score ?? '',
+          rvol: r.rvol ?? '',
+          w_roc: r.weighted_roc ?? '',
+          rs_rank: r.rs_rank ?? '',
+          rsi: r.rsi ?? '',
+          ema21_dist_pct: r.ema21_dist_pct ?? '',
+          price: r.price ?? '',
+          change_pct: r.change_pct ?? '',
+          is_live: r.is_live ? 1 : 0,
+          live_stale: r.live_stale ? 1 : 0,
+          live_drift_pct: driftNum,
+          price_source: source,
+          stop: stopRef,
+          tp1: tp1Ref,
+          tp2: tp2Ref,
+          filter_reason: reason
+        });
+        added++;
+      }
+
+      if (added > 0) {
+        const trimmed = existing.slice(-window.radarAuditLog.maxRows);
+        try {
+          localStorage.setItem(window.radarAuditLog.key, JSON.stringify(trimmed));
+        } catch (_) {
+          // If storage quota is tight, keep only the newest 200 rows
+          const compact = trimmed.slice(-200);
+          try { localStorage.setItem(window.radarAuditLog.key, JSON.stringify(compact)); } catch (__) {}
+        }
+      }
+      updateAuditCountUI();
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? '').replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    function exportRadarAuditCsv() {
+      const rows = loadAuditRows();
+      if (!rows.length) return;
+      const headers = [
+        'ts_iso', 'radar_updated_at', 'market', 'symbol', 'status',
+        'primary_strategy', 'strategies_all', 'trend', 'mtf_bias',
+        'score', 'rvol', 'w_roc', 'rs_rank', 'rsi', 'ema21_dist_pct',
+        'price', 'change_pct', 'is_live', 'live_stale', 'live_drift_pct',
+        'price_source', 'stop', 'tp1', 'tp2', 'filter_reason'
+      ];
+      const lines = [
+        headers.join(','),
+        ...rows.map(r => headers.map(h => csvEscape(r[h])).join(','))
+      ];
+      const blob = new Blob(['﻿' + lines.join('
+')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `turki-radar-audit-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     function renderTable() {
       const tbody = document.getElementById('signalsBody');
       const quickBox = document.getElementById('quickOpenBox');
@@ -1153,6 +1288,7 @@
       const avgRvol = rows.length ? (rows.reduce((a, b) => a + (b.rvol || 0), 0) / rows.length).toFixed(2) : '0.00';
 
       renderExecutionQueue(combined, market);
+      recordRadarAuditSnapshot(market, combined, data.updated_at || '');
       document.getElementById('statsBar').innerHTML = `
         <div class="stat-card"><div class="stat-label">عدد الأسهم المعروضة</div><div class="stat-value">${rows.length}</div></div>
         <div class="stat-card"><div class="stat-label">إشارات BULL</div><div class="stat-value pos">${bullCount}</div></div>
