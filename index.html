@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=ffIURZTyE2PeAkmFDqrkAMwNkB5ks1xqSv0MeKfLT0C2oniQECt_4lNfW0LH25CrB7NqIIShNhmy85mn7RRpcUB6G_xXZY8K7vH-JPC0xwzwKuH1aYyHwx6onvK0Jx6Ohs6qPx1S4WXE7MgboAnSG5E7MTKvaQHJK78y0OHBhECSfw9A63AossoSi7EXtb8x_JwEoEtnCnSo2UvvSwDzvu1F0ecFasSfPoiV0kF0xKMEDNhwgCz2M5BfgxnHzWWrAMW2h8aFGxhlmuDSc6s9OpfLeWnzUscyxfcSXdZ6ZMmLDrtFYFdIOqNaeXvv2CzW" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBd09ERXlNamN6TWpSa01HUmlaV1V5TURBd05qWXpORFl5TWpJek56YzJOVEEwWVRRM05qSmtZbVl6TkRFNVpEY1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=rZmG5s2AlsDaDBiKQPCePF8s0jmu8d_kgCkA-acRgCxnN0hxFYUvZ2X2AwdxzJjjTau2nkAISBhCDhOJCkzspx2FhkuN8i9G3Y2aC-5WJXvWmwTzyrsowazCIIMOXMxax4-oN-FdSRulk67De2gQW2Z07IEm0xtQCmI-cm7kp4eOnSRgjbTHQlaKNCSLtLm8oXG0ooY8gKqQ5EtPxP-gdl87yBt1GlRKO5nKr-uQqTF_GjnWkL-aD5IvG-Jm-4nEVkoaZ5Xr2km0JJFwDxpZjLnbK0sBASstXuXLj0USxxLmnEvGoBxbwSE5BHOZxVvx" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBelpUYzRNekl5TURnMlpHVmlPVFZtTURBd05qWXpORFkxTWpReU5tSTNaVEEwWVRRMFpUY3hOVFF3TURNd1lXVVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -1239,8 +1239,7 @@
         headers.join(','),
         ...rows.map(r => headers.map(h => csvEscape(r[h])).join(','))
       ];
-      const blob = new Blob(['﻿' + lines.join('
-')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
