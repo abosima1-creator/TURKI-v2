@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=BZHeyN7K0A7Xitz3Ot_bIWTo2kb6eGc6ZJ2FPQwHN117dxofNQLmnt0MOs3XkA64aL6aoMwBo8CoxqTbjPh9541U9Dy-QZ5WH3MWxfVtb76mRo47UA4FOUqXh3-TWEbmbxdlEEYSIASHebh4D_SPiQcgoyb8haDwGIcJtGvnJAg6JKAlMtv37Xo_RicJ5RHEytQXsxSUk4UNnul593jYdL4sT0Hr0OJvEw5MKlOlPUIXTleM_UBYk52Xi5SObJ3lmHDmk2VnjqzlUbIEjGmR3n2TCqIURu7ed9QyI6QmqHHRE6PzmjHNpsoodzG4i01R" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBeU1HTTJOekl4WkRreU9UYzVOVE00TURBd05qWXpORFppWXpkbFpEVTFNVEF5TWpkaVpHSXhNemt3TkdKaFpEQVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=TME0aouS15-nkcIPfYGJ0BWBDNymDrvGZWJlBEDVp2GBotXJsSvVQ97WoTsUIAUXrZh3LZUQg8GXGF8xRKD6DWJTqZZNxmmiS3G2lWGhK1S5mtEfRifYk7gN-bVY0ZCL_v5hmAzO5adCP-_u3hQXLqsFDLQk2MUeBh-hMdWP6-63sXRu_Wuj6acgl9Axb0K-SR80le4qsJRSDt7Dq7zYMcTqY9OL6MbVJhTAAvwY4yTnUs_s_LFxV24w4oEfp4fU9TeAtXd2ikyTmf79qRzYix9BqmLH8GPfQkTM3auF22xM7dK9mlrIELQp8EmHSG2e" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBM05URTBaV1kwWXpVM056WTBaREEyTURBd05qWXpORGsyWTJGaFlXRmlPVEF6Wm1Jd05UWmxNV1F6TW1RMFl6Y1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -1179,6 +1179,35 @@
       updateAuditCountUI(0);
     }
 
+    function detectDerivedStrategy(r, conflict) {
+      const st = r.status || 'ACTIVE';
+      if (st === 'CUSTOM_LOCAL') return 'CUSTOM_LOCAL_NO_SCAN';
+      if (conflict) return 'CONFLICT_GUARD';
+
+      const strats = Array.isArray(r.strategies) ? r.strategies : [];
+      const rvol = Number(r.rvol || 0);
+      const rsi = Number(r.rsi);
+      const wroc = Number(r.weighted_roc || 0);
+      const chg = Number(r.change_pct || 0);
+      const emaDist = Number(r.ema21_dist_pct);
+      const mtf = getEffectiveMtf(r);
+
+      const hasMicro = Boolean(r.micro_scalp && r.micro_scalp.micro_scalp_active);
+      if (hasMicro || (r.trend === 'BULL' && mtf === 'ALIGNED_BULL' && rvol >= 1.5 && Number.isFinite(rsi) && rsi >= 54 && wroc > 0 && chg > -1.0)) {
+        return 'MICRO_CANDIDATE';
+      }
+      if (r.trend === 'BEAR' && rvol >= 1.5 && chg <= -2.0) {
+        return 'BEAR_BREAKDOWN';
+      }
+      if (r.trend === 'WATCH' && rvol >= 1.8) {
+        return 'WATCH_SQUEEZE';
+      }
+      if ((Number.isFinite(rsi) && rsi <= 35) || (Number.isFinite(emaDist) && emaDist <= -8.0)) {
+        return 'OVERSOLD_REVERSION';
+      }
+      return strats[0] || 'NONE';
+    }
+
     function recordRadarAuditSnapshot(market, rows, updatedAt) {
       if (!Array.isArray(rows) || !rows.length) return;
       const existing = loadAuditRows();
@@ -1235,6 +1264,7 @@
           status,
           primary_strategy: primaryStrat,
           strategies_all: strats.join(' | '),
+          discovered_strategy: detectDerivedStrategy(r, conflict),
           trend: r.trend || '',
           mtf_bias: getEffectiveMtf(r),
           score: r.scalp_liquidity_score ?? '',
@@ -1291,7 +1321,7 @@
       }
       const headers = [
         'ts_iso', 'radar_updated_at', 'market', 'symbol', 'status',
-        'primary_strategy', 'strategies_all', 'trend', 'mtf_bias',
+        'primary_strategy', 'strategies_all', 'discovered_strategy', 'trend', 'mtf_bias',
         'score', 'rvol', 'w_roc', 'rs_rank', 'rsi', 'ema21_dist_pct',
         'price', 'change_pct', 'is_live', 'live_stale', 'live_drift_pct',
         'price_source', 'stop', 'tp1', 'tp2', 'filter_reason'
