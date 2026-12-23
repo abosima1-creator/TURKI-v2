@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=1Hk14up_u_-ZfJLzZiAeXKMUrt8s2FFbDBUwQKBU0zxSw9G9XSB-Aq6lBGh1jRCXHyoLk7nRsiU8Oio-2VeFI86R8NfX-V_O5F-D50XdI_c3NG2Pdq78m3tDFNtO3zEnoBi5Nu7RvOCoQToZFXx3-8OSmQL_hIJajCW67RYr1zh6vRzaggv2dbmYHuG61GIx5bx_AVqUwxgh-i5w2FNXALKRKOjf5WhcTSFFuNTkXIp9VYWwy7PXm7gJrR09pAMJ9-rzadK2FYesL512EMNeLyYfCDi0rrHcTwtWRZujLJjTtuYm_EVQjFaTtRKUZHV3" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBNFpHSmxORFE0TURKbE9HVTFNVFE0TURBd05qWXpORFk1WWpobU9XSmlZVEEwWVRRME1tUmtOek15WXpjNVpqZ1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=BZHeyN7K0A7Xitz3Ot_bIWTo2kb6eGc6ZJ2FPQwHN117dxofNQLmnt0MOs3XkA64aL6aoMwBo8CoxqTbjPh9541U9Dy-QZ5WH3MWxfVtb76mRo47UA4FOUqXh3-TWEbmbxdlEEYSIASHebh4D_SPiQcgoyb8haDwGIcJtGvnJAg6JKAlMtv37Xo_RicJ5RHEytQXsxSUk4UNnul593jYdL4sT0Hr0OJvEw5MKlOlPUIXTleM_UBYk52Xi5SObJ3lmHDmk2VnjqzlUbIEjGmR3n2TCqIURu7ed9QyI6QmqHHRE6PzmjHNpsoodzG4i01R" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBeU1HTTJOekl4WkRreU9UYzVOVE00TURBd05qWXpORFppWXpkbFpEVTFNVEF5TWpkaVpHSXhNemt3TkdKaFpEQVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -597,7 +597,38 @@
       return raw || 'MIXED';
     }
 
+    function getStrategyTier(r) {
+      if (!r || (r.status || 'ACTIVE') === 'FILTERED' || r.status === 'CUSTOM_LOCAL') return 'NONE';
+      if (hasLiveConflict(r)) return 'CONFLICT';
+
+      const strats = Array.isArray(r.strategies) ? r.strategies : [];
+      const rvol = Number(r.rvol || 0);
+      const rsi = Number(r.rsi || 0);
+      const rs = Number(r.rs_rank || 0);
+      const wroc = Number(r.weighted_roc || 0);
+      const mtf = getEffectiveMtf(r);
+
+      const hasVsa = strats.includes('اختراق VSA/SOS');
+      const hasMacd = strats.includes('زخم ماكد+RSI');
+      const hasMicro = Boolean(r.micro_scalp && r.micro_scalp.micro_scalp_active);
+
+      const isVsaPro =
+        (hasVsa || hasMicro) &&
+        hasMacd &&
+        mtf === 'ALIGNED_BULL' &&
+        rvol >= 1.65 &&
+        rsi >= 54 &&
+        wroc > 0 &&
+        (rs >= 68 || !Number.isFinite(rs));
+
+      if (isVsaPro) return 'VSA_SOS_PRO';
+      if (hasVsa && rvol >= 1.4 && wroc > 0 && !r.live_stale) return 'VSA_SOS_CORE';
+      return 'STANDARD';
+    }
+
     function isStrongStrategySetup(r) {
+      const tier = getStrategyTier(r);
+      if (tier === 'VSA_SOS_PRO' || tier === 'VSA_SOS_CORE') return true;
       const strats = r.strategies || [];
       const rvol = Number(r.rvol || 0);
       const rsi = Number(r.rsi || 0);
@@ -606,12 +637,15 @@
       const hasStrongStrat = strats.includes('مضاربة لحظية (Micro-Scalp)') || strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة');
       const isOnlyWeakEma = strats.length > 0 && strats.every(s => s === 'ارتداد EMA21');
       if (isOnlyWeakEma && rsi < 52) return false;
-      return hasStrongStrat && rvol >= 1.5 && (rs >= 70 || wroc > 0);
+      return hasStrongStrat && rvol >= 1.4 && (rs >= 68 || wroc > 0);
     }
 
     function isEliteSetup(r) {
-      if ((r.status || 'ACTIVE') === 'FILTERED') return false;
-      if (r.micro_scalp && r.micro_scalp.micro_scalp_active) return true;
+      if ((r.status || 'ACTIVE') === 'FILTERED' || r.status === 'CUSTOM_LOCAL') return false;
+      if (hasLiveConflict(r)) return false;
+      const tier = getStrategyTier(r);
+      if (tier === 'VSA_SOS_PRO') return true;
+      if (r.micro_scalp && r.micro_scalp.micro_scalp_active && !r.live_stale) return true;
       const strats = r.strategies || [];
       const rvol = Number(r.rvol || 0);
       const rsi = Number(r.rsi || 0);
@@ -619,7 +653,7 @@
       const wroc = Number(r.weighted_roc || 0);
       const hasLeader = strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة');
       const hasMacd = strats.includes('زخم ماكد+RSI');
-      return isStrongStrategySetup(r) || (hasLeader && hasMacd && rvol >= 1.35 && rsi >= 52 && (rs >= 65 || wroc > 0));
+      return isStrongStrategySetup(r) || (hasLeader && hasMacd && rvol >= 1.35 && rsi >= 52 && (rs >= 65 || wroc > 0) && !r.live_stale);
     }
 
     function hasLiveConflict(r) {
@@ -1335,9 +1369,12 @@
             && (strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة'))
           )
         );
-        const prioBadge = isHighPrio
-          ? `<span class="tag" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.45);">أولوية عالية</span>`
-          : '';
+        const tier = getStrategyTier(r);
+        const prioBadge = tier === 'VSA_SOS_PRO'
+          ? `<span class="tag" style="background:rgba(56,189,248,0.22);color:#38bdf8;border-color:rgba(56,189,248,0.55);font-weight:700;">VSA/SOS Pro</span>`
+          : (isHighPrio
+            ? `<span class="tag" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.45);">أولوية عالية</span>`
+            : '');
         const tags = filteredBadge + prioBadge + (r.strategies || []).slice(0, 2).map(t => {
           const isMicro = t === 'مضاربة لحظية (Micro-Scalp)';
           return `<span class="tag ${isMicro ? 'tag-micro' : ''}">${t}</span>`;
@@ -1491,13 +1528,14 @@
       if (!box || !cards) return;
       const top = (rows || [])
         .filter(r => {
+          const tier = getStrategyTier(r);
           const strats = r.strategies || [];
-          const hi = isEliteSetup(r) || (
+          const hi = tier === 'VSA_SOS_PRO' || isEliteSetup(r) || (
             getEffectiveMtf(r) === 'ALIGNED_BULL'
-            && Number(r.rvol || 0) >= 1.5
+            && Number(r.rvol || 0) >= 1.4
             && (strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة'))
           );
-          return hi && !hasLiveConflict(r) && (r.status || 'ACTIVE') !== 'FILTERED';
+          return hi && !r.live_stale && !hasLiveConflict(r) && (r.status || 'ACTIVE') !== 'FILTERED' && r.status !== 'CUSTOM_LOCAL';
         })
         .sort((a, b) => Number(b.scalp_liquidity_score || 0) - Number(a.scalp_liquidity_score || 0))
         .slice(0, 4);
