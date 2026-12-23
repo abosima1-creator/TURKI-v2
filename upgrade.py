@@ -1,8 +1,8 @@
 """
 TURKI-v2 Alert upgrade.py:
-- Shared ATR/structural-aware backtest() engine with 1R partial take-profit / breakeven option
+- Shared ATR/structural-aware backtest() engine with 1R partial take-profit / breakeven & fee deduction
 - Risk governance rules (daily loss cap & max concurrent open-trade guard metadata)
-- Safe paper-trading state initialization
+- Automatic paper_signals.json sync from high-priority / Micro-Scalp Flow signals
 """
 import json
 import math
@@ -20,6 +20,7 @@ def backtest(
     atr_period: int = 14,
     atr_mult: float = 1.5,
     breakeven_at_1r: bool = True,
+    fee_r: float = 0.05,
 ):
     if df is None or df.empty or len(df) < atr_period + 10:
         return {"trades": 0, "win_rate": 0.0, "avg_r": 0.0, "t_stat": 0.0, "results": []}
@@ -67,7 +68,8 @@ def backtest(
                 outcome = (float(close.iloc[min(i + 24, n - 1)]) - entry) / risk
                 exit_idx = min(i + 24, n - 1)
 
-            r_results.append(round(float(outcome), 4))
+            net_outcome = float(outcome) - float(fee_r)
+            r_results.append(round(net_outcome, 4))
             i = exit_idx + 1
         else:
             i += 1
@@ -112,5 +114,48 @@ def ensure_paper_files():
             json.dump({"updated_at": None, "signals": []}, f, ensure_ascii=False, indent=2)
 
 
+def sync_paper_signals():
+    if not os.path.exists("signals.json"):
+        return
+
+    with open("paper_state.json", "r", encoding="utf-8") as f:
+        state = json.load(f)
+    max_open = int(state.get("max_open_trades", 5))
+
+    with open("signals.json", "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    candidates = []
+    for mkt in ("SA", "US"):
+        for r in data.get(mkt, []):
+            if r.get("status", "ACTIVE") != "ACTIVE":
+                continue
+            ms = r.get("micro_scalp") or {}
+            if ms.get("micro_scalp_active") or r.get("high_priority"):
+                candidates.append({
+                    "symbol": r.get("symbol"),
+                    "name_ar": r.get("name_ar"),
+                    "market": mkt,
+                    "price": r.get("price"),
+                    "setup": ms.get("micro_scalp_setup", "HIGH_PRIORITY"),
+                    "stop": ms.get("micro_stop"),
+                    "tp1": ms.get("micro_tp1"),
+                    "tp2": ms.get("micro_tp2"),
+                    "rvol": r.get("rvol"),
+                    "score": r.get("scalp_liquidity_score", 0),
+                })
+
+    candidates.sort(key=lambda x: float(x.get("score") or 0), reverse=True)
+    selected = candidates[:max_open]
+
+    out = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "signals": selected,
+    }
+    with open("paper_signals.json", "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+
+
 def run(scanner_module):
     ensure_paper_files()
+    sync_paper_signals()
