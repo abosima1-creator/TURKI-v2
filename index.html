@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=7PaSWI6xgzqiI1FdrB73jTawGEsNjU_-xZq9hB7BKj85ec2-hIiBMmlK_gEEeCIL1TRIAg3MQ6trTOmAvMA0h4VZn24UKujeovmPEFGDxFk-53WAQJVAqmdAFW7V15Vzb40JyHukIuL0CZSBAZFmqgPxyZF55w7OK5ictPnNnRmhoLWfRTrwRzQ1yEB1_l4oiX03EjM8ItR4KfY8GH-glJJnpIh5IqLZ1PZZ8pBhqgB3mwKV9Tc8qfZwacD3u2K9paZ7HBYO54Aqxvz9ibvxzqY-dc60JjannoxlUgNengmmB9IWQc8alFm4w-OsQfxd" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCa1kyVTJObVF3TmpBM05XTXpNVEZsTURBd05qWXpORFZpWm1ZNU1qWXpZekEwWVRRM01XUTNZV1l5TVRFNE9EWVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=QhNYKh83gGGnnqDvoHhws603acyILqq1tuUwemS6dDsWkMqdggkSXdOXVmb0HTMYda28APdOAXP0-eZOIFUl3gprcge-NXZ0G9wlf5E4BgsFA_c8zmCbVe1pIbvg5DpNrQM8p88Jjs7VMi5ew79IcI-N-vdQT4iD-SyK-Kp-qloyLBzslsU0V7fnMxX3XXt2HcBTtfQipT8Q3TgZSeeG-wlJBzizOkkQZk4rfPYsP3KlqxD5U46A_RqLPkyYG8IvKfr7wWnBwa7YoI6KUW72hv1u4tIKl-N5u1svYB_X5X3YoPhithYik9Chn4RU5EC7" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBek1qazBZalUyTlRNM01qZG1NR0kxTURBd05qWXpORFZrTm1Ka09HVmtaREF5TWpkaVptTXlPV016TWpnelkyUVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -205,7 +205,13 @@
         <button id="btnUS" onclick="setMarket('US')">السوق الأمريكي (US)</button>
         <button id="btnSoundAlert" onclick="toggleSoundAlerts()">الصوت: متوقف</button>
         <button onclick="testSoundAlert()">اختبار الصوت</button>
-        <button onclick="loadSignals()">تحديث</button>
+        <button id="btnRadarAuto" class="active" onclick="toggleRadarAuto()">رادار لحظي: 30ث</button>
+        <select id="radarIntervalSel" onchange="setRadarInterval(this.value)" title="فترة التحديث اللحظي للرادار">
+          <option value="15000">15ث</option>
+          <option value="30000" selected>30ث</option>
+          <option value="60000">60ث</option>
+        </select>
+        <button onclick="forceRadarTick()">تحديث الآن</button>
       </div>
     </header>
 
@@ -382,6 +388,11 @@
       chartExpanded: false,
       finnhubKey: localStorage.getItem('FINNHUB_KEY') || '',
       timerId: null,
+      radarTimerId: null,
+      radarAuto: localStorage.getItem('TURKI_RADAR_AUTO') !== '0',
+      radarIntervalMs: parseInt(localStorage.getItem('TURKI_RADAR_INTERVAL') || '30000', 10) || 30000,
+      isRadarTicking: false,
+      lastRadarTickAt: '',
       rateLimitUntil: 0,
       isRefreshingLive: false
     };
@@ -912,6 +923,7 @@
         }
 
         renderTable();
+        return okCount;
       } finally {
         window.appState.isRefreshingLive = false;
       }
@@ -933,22 +945,159 @@
       renderCustomChips();
       renderTable();
       if (m === 'US') refreshLiveUSQuotes();
+      else if (m === 'SA') refreshLiveSAQuotes().then(() => renderTable());
     }
 
-    async function loadSignals() {
+
+    function updateRadarAutoUI() {
+      const btn = document.getElementById('btnRadarAuto');
+      const sel = document.getElementById('radarIntervalSel');
+      const on = Boolean(window.appState.radarAuto);
+      const sec = Math.round((window.appState.radarIntervalMs || 30000) / 1000);
+      if (btn) {
+        btn.textContent = on ? `رادار لحظي: ${sec}ث` : 'رادار لحظي: متوقف';
+        btn.classList.toggle('active', on);
+      }
+      if (sel) sel.value = String(window.appState.radarIntervalMs || 30000);
+    }
+
+    function setRadarInterval(msStr) {
+      const ms = parseInt(msStr, 10) || 30000;
+      window.appState.radarIntervalMs = ms;
+      localStorage.setItem('TURKI_RADAR_INTERVAL', String(ms));
+      updateRadarAutoUI();
+      startRadarAutoLoop();
+    }
+
+    function toggleRadarAuto() {
+      window.appState.radarAuto = !window.appState.radarAuto;
+      localStorage.setItem('TURKI_RADAR_AUTO', window.appState.radarAuto ? '1' : '0');
+      updateRadarAutoUI();
+      if (window.appState.radarAuto) startRadarAutoLoop();
+      else if (window.appState.radarTimerId) {
+        clearInterval(window.appState.radarTimerId);
+        window.appState.radarTimerId = null;
+      }
+    }
+
+    async function refreshLiveSAQuotes() {
+      const data = window.appState.data;
+      if (!data || !Array.isArray(data.SA) || !data.SA.length) return 0;
+      const merged = mergeCustomRows('SA', data.SA);
+      const favSet = getFavSet('SA');
+      const targets = [
+        ...merged.filter(r => favSet.has(r.symbol)),
+        ...merged.filter(r => !favSet.has(r.symbol))
+      ].slice(0, 12);
+
+      let ok = 0;
+      await Promise.all(targets.map(async (row) => {
+        const sym = String(row.symbol || '').trim().replace('.SR', '');
+        if (!/^[0-9]+$/.test(sym)) return;
+        try {
+          const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym + '.SR')}?range=1d&interval=5m`;
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) return;
+          const j = await res.json();
+          const meta = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
+          if (!meta || typeof meta.regularMarketPrice !== 'number' || meta.regularMarketPrice <= 0) return;
+          const price = Number(meta.regularMarketPrice.toFixed(2));
+          const prev = Number(meta.chartPreviousClose || meta.previousClose || row.price || price);
+          const chg = prev > 0 ? Number((((price - prev) / prev) * 100).toFixed(2)) : (row.change_pct || 0);
+          const basePrice = typeof row.price === 'number' && row.price > 0 ? row.price : null;
+          const driftPct = basePrice ? Number((((price - basePrice) / basePrice) * 100).toFixed(2)) : 0;
+          const liveTime = meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toLocaleTimeString('ar-SA') : new Date().toLocaleTimeString('ar-SA');
+          const updated = {
+            ...row,
+            market: 'SA',
+            price,
+            change_pct: chg,
+            is_live: true,
+            live_time: liveTime,
+            live_stale: false,
+            live_drift_pct: driftPct
+          };
+          const idx = data.SA.findIndex(x => String(x.symbol || '').trim() === sym);
+          if (idx >= 0) data.SA[idx] = { ...data.SA[idx], ...updated };
+          else data.SA.push(updated);
+          ok++;
+        } catch (_) {}
+      }));
+      return ok;
+    }
+
+    async function radarLiveTick(force = false) {
+      if (document.hidden && !force) return;
+      if (window.appState.isRadarTicking) return;
+      window.appState.isRadarTicking = true;
       try {
-        const res = await fetch('signals.json?t=' + Date.now());
+        await loadSignals(true);
+        const mkt = window.appState.market;
+        let liveCount = 0;
+        if (mkt === 'US' && window.appState.finnhubKey) {
+          liveCount = (await refreshLiveUSQuotes(force)) || 0;
+        } else if (mkt === 'SA') {
+          liveCount = (await refreshLiveSAQuotes()) || 0;
+        }
+        window.appState.lastRadarTickAt = new Date().toLocaleTimeString('ar-SA');
+        const el = document.getElementById('updatedAt');
+        if (el && window.appState.data) {
+          const base = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
+          const liveNote = liveCount > 0 ? ` • نبضة مباشرة (${liveCount} سهم @ ${window.appState.lastRadarTickAt})` : ` • فحص نبضة @ ${window.appState.lastRadarTickAt}`;
+          el.textContent = base + liveNote;
+        }
+        renderTable();
+      } finally {
+        window.appState.isRadarTicking = false;
+      }
+    }
+
+    function forceRadarTick() {
+      radarLiveTick(true);
+    }
+
+    function startRadarAutoLoop() {
+      if (window.appState.radarTimerId) {
+        clearInterval(window.appState.radarTimerId);
+        window.appState.radarTimerId = null;
+      }
+      if (!window.appState.radarAuto) return;
+      const ms = window.appState.radarIntervalMs || 30000;
+      window.appState.radarTimerId = setInterval(() => radarLiveTick(false), ms);
+    }
+
+    async function loadSignals(silent = false) {
+      try {
+        const res = await fetch('signals.json?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        window.appState.data = await res.json();
+        const fresh = await res.json();
+        const prev = window.appState.data;
+        if (prev && prev.updated_at === fresh.updated_at) {
+          ['US', 'SA'].forEach(mkt => {
+            const pMap = new Map((prev[mkt] || []).filter(r => r.is_live).map(r => [r.symbol, r]));
+            (fresh[mkt] || []).forEach(r => {
+              const liveRow = pMap.get(r.symbol);
+              if (liveRow) {
+                r.price = liveRow.price;
+                r.change_pct = liveRow.change_pct;
+                r.is_live = true;
+                r.live_time = liveRow.live_time;
+                r.live_stale = liveRow.live_stale;
+                r.live_drift_pct = liveRow.live_drift_pct;
+              }
+            });
+          });
+        }
+        window.appState.data = fresh;
         const added = detectAndAlertNewSymbols(window.appState.data);
         let msg = 'آخر تحديث للرادار: ' + (window.appState.data.updated_at || 'غير محدد');
         if (added.length > 0) msg += ` • أسهم جديدة: ${added.join(', ')}`;
         document.getElementById('updatedAt').textContent = msg;
-        loadRiskLedger();
+        if (!silent) loadRiskLedger();
         renderTable();
-        startLivePolling();
+        if (!silent) startLivePolling();
       } catch (e) {
-        document.getElementById('updatedAt').textContent = 'تعذر تحميل signals.json — شغّل Workflow أولاً.';
+        if (!silent) document.getElementById('updatedAt').textContent = 'تعذر تحميل signals.json — شغّل Workflow أولاً.';
       }
     }
 
@@ -1369,7 +1518,14 @@
     updateLiveStatusUI();
     updateFavCountUI();
     renderCustomChips();
-    loadSignals();
+    updateRadarAutoUI();
+    loadSignals().then(() => {
+      startRadarAutoLoop();
+      if (window.appState.market === 'SA') refreshLiveSAQuotes().then(() => renderTable());
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && window.appState.radarAuto) radarLiveTick(true);
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && window.appState.chartExpanded) {
         window.appState.chartExpanded = false;
