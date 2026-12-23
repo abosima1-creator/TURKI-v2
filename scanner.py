@@ -1,6 +1,6 @@
 """
 TURKI-v2 Alert Scanner:
-- US & Saudi (TADAWUL) momentum, liquidity, VSA/SOS, EMA21 & RS strategies
+- US & Saudi (TADAWUL) momentum, liquidity, VSA/SOS, EMA21, RS & Micro-Scalp Flow strategies
 - Regime & MTF (15m/1h) confirmation + EMA21 distance % + liquidity-weighted score
 - Keeps filtered/below-threshold watchlist stocks under `status: "FILTERED"` instead of dropping them silently
 - Arabic names & symbols support
@@ -15,6 +15,11 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 import yfinance as yf
+
+try:
+    from micro_scalp_engine import compute_micro_scalp
+except Exception:
+    compute_micro_scalp = None
 
 warnings.filterwarnings("ignore")
 
@@ -116,7 +121,7 @@ def fetch_candles_and_mtf(yf_symbol: str):
     """Fetch intraday (15m/5d) with daily (3mo/1d) fallback + MTF (15m vs 1h) alignment."""
     candles = []
     timeframe = "15m"
-    mtf_bias = "NEUTRAL"
+    mtf_bias = "MIXED"
     try:
         df_intra = yf.download(yf_symbol, period="5d", interval="15m", progress=False, auto_adjust=True)
         if df_intra is not None and not df_intra.empty and len(df_intra) >= 20:
@@ -200,6 +205,17 @@ def detect_strategies(close: pd.Series, high: pd.Series, low: pd.Series, vol: pd
     return tags or ["مراقبة عامة"]
 
 
+def is_elite_priority(row):
+    strats = row.get("strategies") or []
+    return (
+        "زخم ماكد+RSI" in strats
+        and "اختراق VSA/SOS" in strats
+        and float(row.get("rs_rank") or 0) >= 70
+        and float(row.get("rvol") or 0) >= 1.5
+        and 52 <= float(row.get("rsi") or 0) <= 72
+    )
+
+
 def analyze_symbol(symbol: str, market: str):
     try:
         df = yf.download(symbol, period="6mo", interval="1d", progress=False, auto_adjust=True)
@@ -271,11 +287,32 @@ def analyze_symbol(symbol: str, market: str):
 
         strategies = detect_strategies(close, high, low, vol, rvol, rsi, macd_hist)
         tf, candles, mtf_bias = fetch_candles_and_mtf(symbol)
+
+        micro_info = {
+            "micro_scalp_active": False,
+            "micro_scalp_setup": "NONE",
+            "micro_vwap": None,
+            "micro_rvol": 0.0,
+            "micro_stop": None,
+            "micro_tp1": None,
+            "micro_tp2": None,
+        }
+        if compute_micro_scalp and candles:
+            df_c = pd.DataFrame(candles)
+            df_c.rename(columns={
+                "open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"
+            }, inplace=True)
+            df_c.index = pd.to_datetime(df_c["time"], unit="s", utc=True)
+            micro_info = compute_micro_scalp(df_c, market=market)
+
         mtf_bonus = 6.0 if mtf_bias == "ALIGNED_BULL" else (-4.0 if mtf_bias == "ALIGNED_BEAR" else 0.0)
         high_priority = (
-            mtf_bias == "ALIGNED_BULL"
-            and rvol >= 1.2
-            and ("اختراق VSA/SOS" in strategies or "ارتداد EMA21" in strategies)
+            micro_info.get("micro_scalp_active")
+            or (
+                mtf_bias == "ALIGNED_BULL"
+                and rvol >= 1.2
+                and ("اختراق VSA/SOS" in strategies or "تجميع سيولة" in strategies)
+            )
         )
 
         liq_factor = min(np.log10(max(avg_turnover, 1.0)) - 5.0, 4.0)
@@ -292,6 +329,11 @@ def analyze_symbol(symbol: str, market: str):
             - overext_penalty,
             2,
         )
+
+        if micro_info.get("micro_scalp_active"):
+            if "مضاربة لحظية (Micro-Scalp)" not in strategies:
+                strategies.insert(0, "مضاربة لحظية (Micro-Scalp)")
+            score = round(score + 7.5, 2)
 
         code = symbol.replace(".SR", "") if market == "SA" else symbol
         ar_name = SA_NAMES.get(code, code) if market == "SA" else US_NAMES.get(code, code)
@@ -324,6 +366,7 @@ def analyze_symbol(symbol: str, market: str):
             "trend": trend,
             "mtf_bias": mtf_bias,
             "strategies": strategies,
+            "micro_scalp": micro_info,
             "high_priority": bool(high_priority),
             "timeframe": tf,
             "scalp_liquidity_score": score,
@@ -369,15 +412,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-# Elite priority flag: Momentum (MACD+RSI) + VSA/SOS + RS>=70 + RVOL>=1.5 + RSI 52..72
-def is_elite_priority(row):
-    strats = row.get("strategies") or []
-    return (
-        "زخم ماكد+RSI" in strats
-        and "اختراق VSA/SOS" in strats
-        and float(row.get("rs_rank") or 0) >= 70
-        and float(row.get("rvol") or 0) >= 1.5
-        and 52 <= float(row.get("rsi") or 0) <= 72
-    )
