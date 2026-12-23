@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=5sYzDrff0eP7iNnIQzTVDhOYWQjS5QWKfH1UJlNKriqOTHDRE1kJNaT5RErRGhUGtYH5DSUjc-DHXpjsp1nz_lTR3x2J_3qPPs8LVP6Nch2gkVMShBdZ2-0XSDFsxwjbiixxIvIYrPOldx-aj4vEwIDwoWXGIgJBtUaAJd1CXOZUAxEY_jNEYKXuaWvZEMGPyrg9SiRm8yVIuq8hFo2U_vWRPV8DGpr9Ut8l86um3On6CuuDu7Qh-lIZzwzEzrrGYNmsbgbOWjkvknYrmNkG8gX56kFXpygTmmo4IhcxhZmKzw0D98afCTOKQpSet-ig" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCaFlqZzBNelF6T1dReFlqUTVZMkkxTURBd05qWXpORFkzTWpFd1lUUTBNVEEwWVRRME1qSTNZV013Wm1Zd1kyVVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=1Hk14up_u_-ZfJLzZiAeXKMUrt8s2FFbDBUwQKBU0zxSw9G9XSB-Aq6lBGh1jRCXHyoLk7nRsiU8Oio-2VeFI86R8NfX-V_O5F-D50XdI_c3NG2Pdq78m3tDFNtO3zEnoBi5Nu7RvOCoQToZFXx3-8OSmQL_hIJajCW67RYr1zh6vRzaggv2dbmYHuG61GIx5bx_AVqUwxgh-i5w2FNXALKRKOjf5WhcTSFFuNTkXIp9VYWwy7PXm7gJrR09pAMJ9-rzadK2FYesL512EMNeLyYfCDi0rrHcTwtWRZujLJjTtuYm_EVQjFaTtRKUZHV3" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBNFpHSmxORFE0TURKbE9HVTFNVFE0TURBd05qWXpORFk1WWpobU9XSmlZVEEwWVRRME1tUmtOek15WXpjNVpqZ1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -1119,9 +1119,10 @@
 
 
     window.radarAuditLog = {
-      key: 'TURKI_RADAR_AUDIT_V1',
-      maxRows: 500
+      key: 'TURKI_RADAR_AUDIT_V2',
+      maxRows: 300
     };
+    localStorage.removeItem('TURKI_RADAR_AUDIT_V1');
 
     function loadAuditRows() {
       try {
@@ -1149,7 +1150,8 @@
       const existing = loadAuditRows();
       const idxByKey = new Map();
       existing.forEach((row, i) => {
-        if (row && row._dedupe) idxByKey.set(row._dedupe, i);
+        const k = `${row.market || ''}|${String(row.symbol || '').toUpperCase()}|${row.primary_strategy || ''}`;
+        idxByKey.set(k, i);
       });
       const nowIso = new Date().toISOString();
       let changed = 0;
@@ -1189,7 +1191,7 @@
             : ((Array.isArray(r.filter_reasons) && r.filter_reasons[0]) ? r.filter_reasons[0] : ''));
         const source = r.is_live ? (market === 'US' ? 'finnhub' : 'yahoo') : 'signals_json';
 
-        const dedupe = `${market}|${sym}|${status}|${primaryStrat}`;
+        const dedupe = `${market}|${sym}|${primaryStrat}`;
         const record = {
           _dedupe: dedupe,
           ts_iso: nowIso,
@@ -1220,13 +1222,8 @@
         };
 
         if (idxByKey.has(dedupe)) {
-          const existingIdx = idxByKey.get(dedupe);
-          const prevRow = existing[existingIdx];
-          const isUpgrade = Number(record.is_live) >= Number(prevRow.is_live || 0);
-          if (isUpgrade) {
-            existing[existingIdx] = record;
-            changed++;
-          }
+          existing[idxByKey.get(dedupe)] = record;
+          changed++;
         } else {
           idxByKey.set(dedupe, existing.length);
           existing.push(record);
@@ -1239,7 +1236,7 @@
         try {
           localStorage.setItem(window.radarAuditLog.key, JSON.stringify(trimmed));
         } catch (_) {
-          const compact = trimmed.slice(-200);
+          const compact = trimmed.slice(-150);
           try { localStorage.setItem(window.radarAuditLog.key, JSON.stringify(compact)); } catch (__) {}
         }
       }
