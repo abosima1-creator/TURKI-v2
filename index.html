@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TURKI Radar Pro — رادار السيولة والزخم</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=TME0aouS15-nkcIPfYGJ0BWBDNymDrvGZWJlBEDVp2GBotXJsSvVQ97WoTsUIAUXrZh3LZUQg8GXGF8xRKD6DWJTqZZNxmmiS3G2lWGhK1S5mtEfRifYk7gN-bVY0ZCL_v5hmAzO5adCP-_u3hQXLqsFDLQk2MUeBh-hMdWP6-63sXRu_Wuj6acgl9Axb0K-SR80le4qsJRSDt7Dq7zYMcTqY9OL6MbVJhTAAvwY4yTnUs_s_LFxV24w4oEfp4fU9TeAtXd2ikyTmf79qRzYix9BqmLH8GPfQkTM3auF22xM7dK9mlrIELQp8EmHSG2e" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBM05URTBaV1kwWXpVM056WTBaREEyTURBd05qWXpORGsyWTJGaFlXRmlPVEF6Wm1Jd05UWmxNV1F6TW1RMFl6Y1NDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=PCy_5rajmy06YxeZmnF3dNGRg-8GgykilNBn1AYphzg9EWrNNRpVFfNGxAHOosGd_5Q10X7iUa5RBJNXb0XbFOdYbj2plvJXXQlCCp-ZjP4c8TPo55iA-vQxwQV7s0QQAMvlRTsPx_eWEDnjTsxg31MFf1N1THkkTyuK_JSmEDXmgBM2NkE2FWwp9XGs7A0CWwan8fNioxojN1Yfz_6pHV0eUE-qY4dru0lv492VtP26NU155aqeO7MZdOTYV9IHll1sZzq8ibfM8nFImR3qveImp_cvHtl1Z-urJO5uE02F9tPVVrW_9CzZJAC2i8MG" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBME5qSmtPV015WVRFeU9UTmtaV05pTURBd05qWXpORGs1T1RWbE9XTmhPREEwWVRRM05UQmpORGN5TW1FMVltSVNDeElIRVB5VXVMLXlEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b1220;
@@ -559,7 +559,15 @@
     function mergeCustomRows(market, baseRows) {
       const map = new Map();
       (baseRows || []).forEach(r => map.set(r.symbol, r));
+
+      let cachedCustomPrices = {};
+      try {
+        cachedCustomPrices = JSON.parse(localStorage.getItem('TURKI_CUSTOM_LAST_PRICES') || '{}') || {};
+      } catch (_) {}
+
       (getCustomList(market) || []).forEach(c => {
+        const k = `${market}:${c.symbol}`;
+        const saved = cachedCustomPrices[k] || {};
         if (!map.has(c.symbol)) {
           map.set(c.symbol, {
             symbol: c.symbol,
@@ -567,8 +575,8 @@
             market,
             status: 'CUSTOM_LOCAL',
             filter_reasons: ['مضاف يدوياً من الواجهة'],
-            price: '-',
-            change_pct: 0,
+            price: saved.price ?? '-',
+            change_pct: saved.change_pct ?? 0,
             rvol: 0,
             weighted_roc: 0,
             rs_rank: '-',
@@ -578,10 +586,23 @@
             mtf_bias: 'MIXED',
             strategies: ['قائمة مخصصة'],
             trend: 'WATCH',
-            scalp_liquidity_score: 0
+            scalp_liquidity_score: 0,
+            is_live: Boolean(saved.price),
+            live_stale: true,
+            live_drift_pct: 0
           });
+        } else if (typeof map.get(c.symbol).price === 'number' && map.get(c.symbol).price > 0) {
+          cachedCustomPrices[k] = {
+            price: map.get(c.symbol).price,
+            change_pct: map.get(c.symbol).change_pct ?? 0
+          };
         }
       });
+
+      try {
+        localStorage.setItem('TURKI_CUSTOM_LAST_PRICES', JSON.stringify(cachedCustomPrices));
+      } catch (_) {}
+
       return [...map.values()];
     }
 
@@ -612,13 +633,17 @@
       const hasMacd = strats.includes('زخم ماكد+RSI');
       const hasMicro = Boolean(r.micro_scalp && r.micro_scalp.micro_scalp_active);
 
+      const emaDist = Number(r.ema21_dist_pct);
+      const chg = Number(r.change_pct || 0);
       const isVsaPro =
         (hasVsa || hasMicro) &&
         hasMacd &&
         mtf === 'ALIGNED_BULL' &&
         rvol >= 1.65 &&
-        rsi >= 54 &&
+        rsi >= 54 && rsi <= 74 &&
         wroc > 0 &&
+        chg > -0.5 &&
+        (!Number.isFinite(emaDist) || emaDist <= 7.0) &&
         (rs >= 68 || !Number.isFinite(rs));
 
       if (isVsaPro) return 'VSA_SOS_PRO';
@@ -1193,6 +1218,19 @@
       const mtf = getEffectiveMtf(r);
 
       const hasMicro = Boolean(r.micro_scalp && r.micro_scalp.micro_scalp_active);
+      if (
+        (hasMicro || strats.includes('اختراق VSA/SOS') || strats.includes('تجميع سيولة')) &&
+        r.trend === 'BULL' &&
+        mtf === 'ALIGNED_BULL' &&
+        rvol >= 1.65 &&
+        Number.isFinite(rsi) && rsi >= 54 && rsi <= 72 &&
+        wroc > 0 &&
+        chg > -0.5 &&
+        (!Number.isFinite(emaDist) || (emaDist >= -0.5 && emaDist <= 6.5)) &&
+        !r.live_stale
+      ) {
+        return 'ELITE_A_PLUS';
+      }
       if (hasMicro || (r.trend === 'BULL' && mtf === 'ALIGNED_BULL' && rvol >= 1.5 && Number.isFinite(rsi) && rsi >= 54 && wroc > 0 && chg > -1.0)) {
         return 'MICRO_CANDIDATE';
       }
