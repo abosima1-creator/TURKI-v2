@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25 00:48 UTC",
+  "updated_at": "2026-12-25 07:08 UTC",
   "US": [
     {
       "symbol": "AMZN",
@@ -28,8 +28,8 @@
       "micro_scalp": {
         "micro_scalp_active": true,
         "micro_scalp_setup": "BOS_VWAP",
-        "micro_vwap": 274.1,
-        "micro_rvol": 2.21,
+        "micro_vwap": 274.03,
+        "micro_rvol": 2.39,
         "micro_stop": 273.16,
         "micro_tp1": 275.46,
         "micro_tp2": 276.61
@@ -38,6 +38,44 @@
       "timeframe": "15m",
       "scalp_liquidity_score": 72.08,
       "rs_rank": 65
+    },
+    {
+      "symbol": "AAPL",
+      "name_ar": "أبل",
+      "yf_symbol": "AAPL",
+      "market": "US",
+      "status": "ACTIVE",
+      "filter_reasons": [],
+      "data_mode": "daily_plus_intraday",
+      "price": 345.67,
+      "change_pct": 0.95,
+      "rvol": 0.29,
+      "avg_vol_20": 45236015,
+      "avg_turnover": 15636733912.0,
+      "weighted_roc": 2.39,
+      "rsi": 53.1,
+      "ema21": 342.18,
+      "ema21_dist_pct": 1.02,
+      "macd_hist": 0.4166,
+      "trend": "BULL",
+      "mtf_bias": "ALIGNED_BULL",
+      "strategies": [
+        "مضاربة لحظية (Micro-Scalp)",
+        "زخم ماكد+RSI"
+      ],
+      "micro_scalp": {
+        "micro_scalp_active": true,
+        "micro_scalp_setup": "BOS_VWAP",
+        "micro_vwap": 344.62,
+        "micro_rvol": 2.8,
+        "micro_stop": 344.46,
+        "micro_tp1": 347.12,
+        "micro_tp2": 348.51
+      },
+      "high_priority": true,
+      "timeframe": "15m",
+      "scalp_liquidity_score": 63.35,
+      "rs_rank": 17
     },
     {
       "symbol": "PANW",
@@ -250,8 +288,8 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 394.61,
-        "micro_rvol": 0.34,
+        "micro_vwap": 394.96,
+        "micro_rvol": 0.66,
         "micro_stop": 391.42,
         "micro_tp1": 395.32,
         "micro_tp2": 397.26
@@ -334,43 +372,6 @@
       "timeframe": "15m",
       "scalp_liquidity_score": 55.96,
       "rs_rank": 74
-    },
-    {
-      "symbol": "AAPL",
-      "name_ar": "أبل",
-      "yf_symbol": "AAPL",
-      "market": "US",
-      "status": "ACTIVE",
-      "filter_reasons": [],
-      "data_mode": "daily_plus_intraday",
-      "price": 345.67,
-      "change_pct": 0.95,
-      "rvol": 0.29,
-      "avg_vol_20": 45236015,
-      "avg_turnover": 15636733912.0,
-      "weighted_roc": 2.39,
-      "rsi": 53.1,
-      "ema21": 342.18,
-      "ema21_dist_pct": 1.02,
-      "macd_hist": 0.4166,
-      "trend": "BULL",
-      "mtf_bias": "ALIGNED_BULL",
-      "strategies": [
-        "زخم ماكد+RSI"
-      ],
-      "micro_scalp": {
-        "micro_scalp_active": false,
-        "micro_scalp_setup": "NONE",
-        "micro_vwap": 344.6,
-        "micro_rvol": 1.21,
-        "micro_stop": 344.46,
-        "micro_tp1": 347.12,
-        "micro_tp2": 348.51
-      },
-      "high_priority": false,
-      "timeframe": "15m",
-      "scalp_liquidity_score": 55.85,
-      "rs_rank": 17
     },
     {
       "symbol": "NFLX",
@@ -510,8 +511,8 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 296.75,
-        "micro_rvol": 0.05,
+        "micro_vwap": 296.88,
+        "micro_rvol": 0.09,
         "micro_stop": 295.37,
         "micro_tp1": 299.23,
         "micro_tp2": 301.17
@@ -732,8 +733,8 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 142.39,
-        "micro_rvol": 0.74,
+        "micro_vwap": 142.34,
+        "micro_rvol": 1.14,
         "micro_stop": 140.76,
         "micro_tp1": 142.9,
         "micro_tp2": 143.98
