@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25 23:55 UTC",
+  "updated_at": "2026-12-26 03:29 UTC",
   "US": [
     {
       "symbol": "AMZN",
@@ -67,7 +67,7 @@
         "micro_scalp_active": true,
         "micro_scalp_setup": "BOS_VWAP",
         "micro_vwap": 344.62,
-        "micro_rvol": 1.55,
+        "micro_rvol": 2.8,
         "micro_stop": 344.46,
         "micro_tp1": 347.12,
         "micro_tp2": 348.51
@@ -512,7 +512,7 @@
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
         "micro_vwap": 296.88,
-        "micro_rvol": 0.05,
+        "micro_rvol": 0.09,
         "micro_stop": 295.37,
         "micro_tp1": 299.23,
         "micro_tp2": 301.17
