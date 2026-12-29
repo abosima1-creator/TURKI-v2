@@ -60,17 +60,24 @@ def test_market(items, market_name: str, max_symbols: int = 50):
             res2 = backtest(df.iloc[mid:], sig.iloc[mid:])
             full = backtest(df, sig)
 
-            all_first_half.extend([r - COST_R for r in res1["results"]])
-            all_second_half.extend([r - COST_R for r in res2["results"]])
+            net_h1 = [r - COST_R for r in res1["results"]]
+            net_h2 = [r - COST_R for r in res2["results"]]
+            net_full = [r - COST_R for r in full["results"]]
 
-            net_avg_r = round(full["avg_r"] - COST_R, 4) if full["trades"] > 0 else 0.0
+            all_first_half.extend(net_h1)
+            all_second_half.extend(net_h2)
+
+            s_full = summarize(net_full)
+            wins_net = sum(1 for v in net_full if v > 0)
+            net_win_rate = round((wins_net / len(net_full)) * 100.0, 2) if net_full else 0.0
+
             per_symbol.append({
                 "symbol": sym,
                 "market": market_name,
-                "trades": full["trades"],
-                "win_rate": full["win_rate"],
-                "avg_r_net": net_avg_r,
-                "t_stat": full["t_stat"],
+                "trades": s_full["trades"],
+                "win_rate": net_win_rate,
+                "avg_r_net": s_full["avg_r"],
+                "t_stat": s_full["t_stat"],
             })
         except Exception:
             continue
