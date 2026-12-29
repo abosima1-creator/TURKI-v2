@@ -81,11 +81,18 @@ def compute_micro_scalp(df_intra: pd.DataFrame, market: str = "SA") -> dict:
     last_c = float(close.iloc[-1])
     last_atr = float(atr14.iloc[-1]) if not pd.isna(atr14.iloc[-1]) else 0.0
     struct_low = float(low.rolling(3).min().shift(1).iloc[-1]) if len(low) >= 4 else last_c * 0.985
-    stop_val = min(struct_low, last_c - 1.2 * last_atr) if last_atr > 0 else struct_low
+
+    candidates = [v for v in (struct_low, last_c - 1.2 * last_atr if last_atr > 0 else None) if v is not None and v < last_c]
+    stop_val = min(candidates) if candidates else last_c * 0.985
     risk_ps = max(last_c - stop_val, last_c * 0.004)
+    tp1_val = last_c + risk_ps
+    tp2_val = last_c + 2.0 * risk_ps
 
     setup = "BOS_VWAP" if breakout_ok else ("FVG_RETEST" if retest_ok else "NONE")
-    active = breakout_ok or retest_ok
+    active = (breakout_ok or retest_ok) and (stop_val < last_c) and (tp2_val > tp1_val > last_c)
+
+    if not active:
+        setup = "NONE"
 
     return {
         "micro_scalp_active": active,
@@ -93,6 +100,6 @@ def compute_micro_scalp(df_intra: pd.DataFrame, market: str = "SA") -> dict:
         "micro_vwap": round(float(vwap_s.iloc[-1]), 2) if not pd.isna(vwap_s.iloc[-1]) else None,
         "micro_rvol": round(float(rvol_s.iloc[-1]), 2),
         "micro_stop": round(stop_val, 2),
-        "micro_tp1": round(last_c + risk_ps, 2),
-        "micro_tp2": round(last_c + 2.0 * risk_ps, 2),
+        "micro_tp1": round(tp1_val, 2),
+        "micro_tp2": round(tp2_val, 2),
     }
