@@ -1,41 +1,17 @@
 {
-  "updated_at": "2026-12-30 10:00 UTC",
+  "updated_at": "2026-12-30 17:28 UTC",
   "signals": [
     {
-      "symbol": "SHOP",
-      "name_ar": "شوبيفاي",
-      "market": "US",
-      "price": 177.28,
+      "symbol": "7030",
+      "name_ar": "زين السعودية",
+      "market": "SA",
+      "price": 8.85,
       "setup": "BOS_VWAP",
-      "stop": 175.79,
-      "tp1": 178.77,
-      "tp2": 180.26,
-      "rvol": 0.29,
-      "score": 68.64
-    },
-    {
-      "symbol": "PLTR",
-      "name_ar": "بالانتير",
-      "market": "US",
-      "price": 208.53,
-      "setup": "FVG_RETEST",
-      "stop": 207.06,
-      "tp1": 209.96,
-      "tp2": 211.41,
-      "rvol": 0.6,
-      "score": 66.86
-    },
-    {
-      "symbol": "AMZN",
-      "name_ar": "أمازون",
-      "market": "US",
-      "price": 273.99,
-      "setup": "FVG_RETEST",
-      "stop": 273.32,
-      "tp1": 275.11,
-      "tp2": 276.2,
-      "rvol": 0.47,
-      "score": 64.31
+      "stop": 8.79,
+      "tp1": 8.91,
+      "tp2": 8.97,
+      "rvol": 0.76,
+      "score": 45.61
     }
   ]
 }
