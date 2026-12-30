@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29 22:30 UTC",
+  "updated_at": "2026-12-30 02:54 UTC",
   "signals": [
     {
       "symbol": "SHOP",
@@ -11,7 +11,7 @@
       "tp1": 178.77,
       "tp2": 180.26,
       "rvol": 0.29,
-      "score": 68.62
+      "score": 68.64
     },
     {
       "symbol": "PLTR",
@@ -23,7 +23,19 @@
       "tp1": 209.96,
       "tp2": 211.41,
       "rvol": 0.6,
-      "score": 66.83
+      "score": 66.86
+    },
+    {
+      "symbol": "AMZN",
+      "name_ar": "أمازون",
+      "market": "US",
+      "price": 273.99,
+      "setup": "FVG_RETEST",
+      "stop": 273.32,
+      "tp1": 275.11,
+      "tp2": 276.2,
+      "rvol": 0.47,
+      "score": 64.31
     }
   ]
 }

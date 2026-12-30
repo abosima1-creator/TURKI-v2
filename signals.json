@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29 22:30 UTC",
+  "updated_at": "2026-12-30 02:54 UTC",
   "US": [
     {
       "symbol": "PANW",
@@ -27,15 +27,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 506.99,
-        "micro_rvol": 1.33,
+        "micro_vwap": 507.41,
+        "micro_rvol": 3.07,
         "micro_stop": 505.76,
         "micro_tp1": 509.77,
         "micro_tp2": 511.8
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 69.86,
+      "scalp_liquidity_score": 69.91,
       "rs_rank": 100
     },
     {
@@ -73,7 +73,7 @@
       },
       "high_priority": true,
       "timeframe": "15m",
-      "scalp_liquidity_score": 68.62,
+      "scalp_liquidity_score": 68.64,
       "rs_rank": 91
     },
     {
@@ -104,15 +104,53 @@
         "micro_scalp_active": true,
         "micro_scalp_setup": "FVG_RETEST",
         "micro_vwap": 208.01,
-        "micro_rvol": 1.33,
+        "micro_rvol": 1.34,
         "micro_stop": 207.06,
         "micro_tp1": 209.96,
         "micro_tp2": 211.41
       },
       "high_priority": true,
       "timeframe": "15m",
-      "scalp_liquidity_score": 66.83,
+      "scalp_liquidity_score": 66.86,
       "rs_rank": 96
+    },
+    {
+      "symbol": "AMZN",
+      "name_ar": "أمازون",
+      "yf_symbol": "AMZN",
+      "market": "US",
+      "status": "ACTIVE",
+      "filter_reasons": [],
+      "data_mode": "daily_plus_intraday",
+      "price": 273.99,
+      "change_pct": -0.02,
+      "rvol": 0.47,
+      "avg_vol_20": 39826460,
+      "avg_turnover": 10912051386.0,
+      "weighted_roc": 4.44,
+      "rsi": 63.4,
+      "ema21": 263.64,
+      "ema21_dist_pct": 3.93,
+      "macd_hist": 2.0803,
+      "trend": "BULL",
+      "mtf_bias": "ALIGNED_BULL",
+      "strategies": [
+        "مضاربة لحظية (Micro-Scalp)",
+        "مراقبة عامة"
+      ],
+      "micro_scalp": {
+        "micro_scalp_active": true,
+        "micro_scalp_setup": "FVG_RETEST",
+        "micro_vwap": 273.39,
+        "micro_rvol": 3.19,
+        "micro_stop": 273.32,
+        "micro_tp1": 275.11,
+        "micro_tp2": 276.2
+      },
+      "high_priority": true,
+      "timeframe": "15m",
+      "scalp_liquidity_score": 64.31,
+      "rs_rank": 57
     },
     {
       "symbol": "CRWD",
@@ -124,7 +162,7 @@
       "data_mode": "daily_plus_intraday",
       "price": 263.13,
       "change_pct": 1.48,
-      "rvol": 0.56,
+      "rvol": 0.57,
       "avg_vol_20": 11021930,
       "avg_turnover": 2900200495.0,
       "weighted_roc": 8.46,
@@ -148,45 +186,8 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 60.24,
+      "scalp_liquidity_score": 60.34,
       "rs_rank": 78
-    },
-    {
-      "symbol": "AMZN",
-      "name_ar": "أمازون",
-      "yf_symbol": "AMZN",
-      "market": "US",
-      "status": "ACTIVE",
-      "filter_reasons": [],
-      "data_mode": "daily_plus_intraday",
-      "price": 273.99,
-      "change_pct": -0.02,
-      "rvol": 0.47,
-      "avg_vol_20": 39826460,
-      "avg_turnover": 10912051386.0,
-      "weighted_roc": 4.44,
-      "rsi": 63.4,
-      "ema21": 263.64,
-      "ema21_dist_pct": 3.93,
-      "macd_hist": 2.0803,
-      "trend": "BULL",
-      "mtf_bias": "ALIGNED_BULL",
-      "strategies": [
-        "مراقبة عامة"
-      ],
-      "micro_scalp": {
-        "micro_scalp_active": false,
-        "micro_scalp_setup": "NONE",
-        "micro_vwap": 273.25,
-        "micro_rvol": 1.06,
-        "micro_stop": 273.32,
-        "micro_tp1": 275.11,
-        "micro_tp2": 276.2
-      },
-      "high_priority": false,
-      "timeframe": "15m",
-      "scalp_liquidity_score": 56.78,
-      "rs_rank": 57
     },
     {
       "symbol": "META",
@@ -214,15 +215,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 724.11,
-        "micro_rvol": 2.04,
+        "micro_vwap": 723.98,
+        "micro_rvol": 3.44,
         "micro_stop": 719.61,
         "micro_tp1": 724.84,
         "micro_tp2": 727.73
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 49.61,
+      "scalp_liquidity_score": 49.63,
       "rs_rank": 74
     },
     {
@@ -235,7 +236,7 @@
       "data_mode": "daily_plus_intraday",
       "price": 17.9,
       "change_pct": -0.17,
-      "rvol": 0.58,
+      "rvol": 0.59,
       "avg_vol_20": 10482950,
       "avg_turnover": 187644801.0,
       "weighted_roc": 4.9,
@@ -259,7 +260,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 47.85,
+      "scalp_liquidity_score": 48.03,
       "rs_rank": 70
     },
     {
@@ -288,15 +289,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 343.38,
-        "micro_rvol": 1.32,
+        "micro_vwap": 343.45,
+        "micro_rvol": 3.26,
         "micro_stop": 342.78,
         "micro_tp1": 344.78,
         "micro_tp2": 346.16
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 45.46,
+      "scalp_liquidity_score": 45.5,
       "rs_rank": 22
     },
     {
@@ -325,15 +326,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 400.86,
-        "micro_rvol": 1.6,
+        "micro_vwap": 401.39,
+        "micro_rvol": 3.47,
         "micro_stop": 396.77,
         "micro_tp1": 399.68,
         "micro_tp2": 401.27
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 43.69,
+      "scalp_liquidity_score": 43.71,
       "rs_rank": 83
     },
     {
@@ -362,15 +363,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 461.48,
-        "micro_rvol": 1.63,
+        "micro_vwap": 461.47,
+        "micro_rvol": 3.26,
         "micro_stop": 460.98,
         "micro_tp1": 463.69,
         "micro_tp2": 465.53
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 40.38,
+      "scalp_liquidity_score": 40.39,
       "rs_rank": 39
     },
     {
@@ -399,8 +400,8 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 303.79,
-        "micro_rvol": 2.27,
+        "micro_vwap": 303.92,
+        "micro_rvol": 3.23,
         "micro_stop": 302.74,
         "micro_tp1": 305.02,
         "micro_tp2": 306.23
@@ -444,7 +445,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 39.47,
+      "scalp_liquidity_score": 39.49,
       "rs_rank": 17
     },
     {
@@ -457,7 +458,7 @@
       "data_mode": "daily_plus_intraday",
       "price": 63.03,
       "change_pct": -2.43,
-      "rvol": 0.81,
+      "rvol": 0.83,
       "avg_vol_20": 40549505,
       "avg_turnover": 2555835251.0,
       "weighted_roc": 2.27,
@@ -481,7 +482,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 36.46,
+      "scalp_liquidity_score": 36.73,
       "rs_rank": 48
     },
     {
@@ -510,7 +511,7 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 141.1,
+        "micro_vwap": 140.85,
         "micro_rvol": 2.44,
         "micro_stop": 139.67,
         "micro_tp1": 140.66,
@@ -518,7 +519,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 35.94,
+      "scalp_liquidity_score": 35.97,
       "rs_rank": 43
     },
     {
@@ -555,7 +556,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 33.65,
+      "scalp_liquidity_score": 33.76,
       "rs_rank": 87
     },
     {
@@ -584,15 +585,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 286.36,
-        "micro_rvol": 1.67,
+        "micro_vwap": 286.37,
+        "micro_rvol": 1.69,
         "micro_stop": 284.79,
         "micro_tp1": 286.63,
         "micro_tp2": 287.77
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 32.31,
+      "scalp_liquidity_score": 32.43,
       "rs_rank": 26
     },
     {
@@ -605,7 +606,7 @@
       "data_mode": "daily_plus_intraday",
       "price": 384.24,
       "change_pct": -0.41,
-      "rvol": 0.46,
+      "rvol": 0.47,
       "avg_vol_20": 33534205,
       "avg_turnover": 12885182602.0,
       "weighted_roc": -0.56,
@@ -629,7 +630,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 31.7,
+      "scalp_liquidity_score": 31.74,
       "rs_rank": 13
     },
     {
@@ -658,7 +659,7 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 479.4,
+        "micro_vwap": 478.75,
         "micro_rvol": 3.32,
         "micro_stop": 475.07,
         "micro_tp1": 479.05,
@@ -666,7 +667,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 26.58,
+      "scalp_liquidity_score": 26.6,
       "rs_rank": 61
     },
     {
@@ -679,7 +680,7 @@
       "data_mode": "daily_plus_intraday",
       "price": 17.81,
       "change_pct": -1.87,
-      "rvol": 0.52,
+      "rvol": 0.53,
       "avg_vol_20": 15253115,
       "avg_turnover": 271657970.0,
       "weighted_roc": 2.7,
@@ -703,7 +704,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 26.25,
+      "scalp_liquidity_score": 26.42,
       "rs_rank": 52
     },
     {
@@ -732,7 +733,7 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 62.71,
+        "micro_vwap": 62.76,
         "micro_rvol": 3.39,
         "micro_stop": 61.45,
         "micro_tp1": 63.77,
@@ -740,7 +741,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 23.07,
+      "scalp_liquidity_score": 23.09,
       "rs_rank": 35
     },
     {
@@ -770,14 +771,14 @@
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
         "micro_vwap": 96.4,
-        "micro_rvol": 2.51,
+        "micro_rvol": 2.52,
         "micro_stop": 95.75,
         "micro_tp1": 97.05,
         "micro_tp2": 97.7
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 20.77,
+      "scalp_liquidity_score": 20.8,
       "rs_rank": 9
     },
     {
@@ -806,15 +807,15 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 12.89,
-        "micro_rvol": 1.58,
+        "micro_vwap": 12.88,
+        "micro_rvol": 2.11,
         "micro_stop": 12.74,
         "micro_tp1": 12.86,
         "micro_tp2": 12.92
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 18.04,
+      "scalp_liquidity_score": 18.06,
       "rs_rank": 4
     },
     {
@@ -844,14 +845,14 @@
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
         "micro_vwap": 59.5,
-        "micro_rvol": 2.08,
+        "micro_rvol": 3.36,
         "micro_stop": 58.71,
         "micro_tp1": 59.12,
         "micro_tp2": 59.35
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 17.46,
+      "scalp_liquidity_score": 17.47,
       "rs_rank": 0
     },
     {
@@ -888,7 +889,7 @@
       },
       "high_priority": false,
       "timeframe": "15m",
-      "scalp_liquidity_score": 8.25,
+      "scalp_liquidity_score": 8.29,
       "rs_rank": 30
     }
   ],
