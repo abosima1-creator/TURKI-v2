@@ -1,29 +1,29 @@
 {
-  "updated_at": "2026-12-31 10:42 UTC",
+  "updated_at": "2026-12-31 18:11 UTC",
   "signals": [
     {
-      "symbol": "TSLA",
-      "name_ar": "تسلا",
-      "market": "US",
-      "price": 387.54,
-      "setup": "FVG_RETEST",
-      "stop": 383.64,
-      "tp1": 391.18,
-      "tp2": 394.95,
-      "rvol": 0.62,
-      "score": 59.3
+      "symbol": "2222",
+      "name_ar": "أرامكو السعودية",
+      "market": "SA",
+      "price": 26.44,
+      "setup": "BOS_VWAP",
+      "stop": 26.24,
+      "tp1": 26.43,
+      "tp2": 26.53,
+      "rvol": 0.99,
+      "score": 49.33
     },
     {
-      "symbol": "SOFI",
-      "name_ar": "صوفي",
-      "market": "US",
-      "price": 12.7,
+      "symbol": "1180",
+      "name_ar": "الأهلي",
+      "market": "SA",
+      "price": 36.18,
       "setup": "FVG_RETEST",
-      "stop": 12.55,
-      "tp1": 12.85,
-      "tp2": 13.0,
-      "rvol": 0.79,
-      "score": 30.14
+      "stop": 35.76,
+      "tp1": 36.16,
+      "tp2": 36.36,
+      "rvol": 0.56,
+      "score": 42.71
     }
   ]
 }
