@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31 03:12 UTC",
+  "updated_at": "2026-12-31 10:42 UTC",
   "signals": [
     {
       "symbol": "TSLA",
@@ -12,18 +12,6 @@
       "tp2": 394.95,
       "rvol": 0.62,
       "score": 59.3
-    },
-    {
-      "symbol": "7030",
-      "name_ar": "زين السعودية",
-      "market": "SA",
-      "price": 8.84,
-      "setup": "BOS_VWAP",
-      "stop": 8.79,
-      "tp1": 8.91,
-      "tp2": 8.97,
-      "rvol": 1.13,
-      "score": 51.22
     },
     {
       "symbol": "SOFI",
