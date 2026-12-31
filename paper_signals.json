@@ -1,29 +1,65 @@
 {
-  "updated_at": "2026-12-31 18:11 UTC",
+  "updated_at": "2026-12-31 23:30 UTC",
   "signals": [
+    {
+      "symbol": "META",
+      "name_ar": "ميتا",
+      "market": "US",
+      "price": 703.13,
+      "setup": "BOS_VWAP",
+      "stop": 697.43,
+      "tp1": 708.65,
+      "tp2": 714.26,
+      "rvol": 1.06,
+      "score": 66.32
+    },
     {
       "symbol": "2222",
       "name_ar": "أرامكو السعودية",
       "market": "SA",
-      "price": 26.44,
+      "price": 26.28,
       "setup": "BOS_VWAP",
       "stop": 26.24,
       "tp1": 26.43,
       "tp2": 26.53,
-      "rvol": 0.99,
-      "score": 49.33
+      "rvol": 1.33,
+      "score": 53.28
     },
     {
-      "symbol": "1180",
-      "name_ar": "الأهلي",
-      "market": "SA",
-      "price": 36.18,
+      "symbol": "DKNG",
+      "name_ar": "دراف كينغز",
+      "market": "US",
+      "price": 17.42,
+      "setup": "BOS_VWAP",
+      "stop": 17.25,
+      "tp1": 17.61,
+      "tp2": 17.79,
+      "rvol": 0.84,
+      "score": 53.28
+    },
+    {
+      "symbol": "MSFT",
+      "name_ar": "مايكروسوفت",
+      "market": "US",
+      "price": 457.31,
       "setup": "FVG_RETEST",
-      "stop": 35.76,
-      "tp1": 36.16,
-      "tp2": 36.36,
-      "rvol": 0.56,
-      "score": 42.71
+      "stop": 455.71,
+      "tp1": 458.82,
+      "tp2": 460.65,
+      "rvol": 0.59,
+      "score": 43.67
+    },
+    {
+      "symbol": "SMCI",
+      "name_ar": "سوبر مايكرو",
+      "market": "US",
+      "price": 25.65,
+      "setup": "FVG_RETEST",
+      "stop": 25.47,
+      "tp1": 25.81,
+      "tp2": 25.99,
+      "rvol": 0.59,
+      "score": 41.45
     }
   ]
 }
