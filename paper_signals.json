@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 03:55 UTC",
+  "updated_at": "2027-01-01 11:55 UTC",
   "signals": [
     {
       "symbol": "META",
@@ -29,13 +29,13 @@
       "symbol": "2222",
       "name_ar": "أرامكو السعودية",
       "market": "SA",
-      "price": 26.28,
+      "price": 26.44,
       "setup": "BOS_VWAP",
       "stop": 26.24,
       "tp1": 26.43,
       "tp2": 26.53,
-      "rvol": 1.33,
-      "score": 53.28
+      "rvol": 0.99,
+      "score": 49.33
     },
     {
       "symbol": "MSFT",
@@ -50,16 +50,16 @@
       "score": 43.69
     },
     {
-      "symbol": "SMCI",
-      "name_ar": "سوبر مايكرو",
-      "market": "US",
-      "price": 25.65,
+      "symbol": "1180",
+      "name_ar": "الأهلي",
+      "market": "SA",
+      "price": 36.18,
       "setup": "FVG_RETEST",
-      "stop": 25.47,
-      "tp1": 25.81,
-      "tp2": 25.99,
-      "rvol": 0.59,
-      "score": 41.47
+      "stop": 35.76,
+      "tp1": 36.16,
+      "tp2": 36.36,
+      "rvol": 0.56,
+      "score": 42.71
     }
   ]
 }
