@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 11:55 UTC",
+  "updated_at": "2027-01-01 19:07 UTC",
   "US": [
     {
       "symbol": "CRWD",
@@ -325,7 +325,7 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 387.63,
+        "micro_vwap": 388.09,
         "micro_rvol": 5.07,
         "micro_stop": 384.98,
         "micro_tp1": 388.44,
@@ -476,7 +476,7 @@
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
         "micro_vwap": 65.27,
-        "micro_rvol": 3.58,
+        "micro_rvol": 3.57,
         "micro_stop": 63.47,
         "micro_tp1": 64.55,
         "micro_tp2": 65.1
@@ -623,8 +623,8 @@
       "micro_scalp": {
         "micro_scalp_active": false,
         "micro_scalp_setup": "NONE",
-        "micro_vwap": 336.8,
-        "micro_rvol": 3.25,
+        "micro_vwap": 337.02,
+        "micro_rvol": 4.3,
         "micro_stop": 336.0,
         "micro_tp1": 338.19,
         "micro_tp2": 339.53
@@ -710,6 +710,43 @@
       "rs_rank": 17
     },
     {
+      "symbol": "NVDA",
+      "name_ar": "إنفيديا",
+      "yf_symbol": "NVDA",
+      "market": "US",
+      "status": "ACTIVE",
+      "filter_reasons": [],
+      "data_mode": "daily_plus_intraday",
+      "price": 134.85,
+      "change_pct": -1.33,
+      "rvol": 0.56,
+      "avg_vol_20": 249922825,
+      "avg_turnover": 33702094477.0,
+      "weighted_roc": -1.52,
+      "rsi": 42.6,
+      "ema21": 140.25,
+      "ema21_dist_pct": -3.85,
+      "macd_hist": 2.493,
+      "trend": "BEAR",
+      "mtf_bias": "MIXED",
+      "strategies": [
+        "مراقبة عامة"
+      ],
+      "micro_scalp": {
+        "micro_scalp_active": false,
+        "micro_scalp_setup": "NONE",
+        "micro_vwap": 135.01,
+        "micro_rvol": 3.75,
+        "micro_stop": 134.23,
+        "micro_tp1": 135.45,
+        "micro_tp2": 136.07
+      },
+      "high_priority": false,
+      "timeframe": "15m",
+      "scalp_liquidity_score": 19.75,
+      "rs_rank": 22
+    },
+    {
       "symbol": "UBER",
       "name_ar": "أوبر",
       "yf_symbol": "UBER",
@@ -782,43 +819,6 @@
       "timeframe": "15m",
       "scalp_liquidity_score": 17.82,
       "rs_rank": 26
-    },
-    {
-      "symbol": "NVDA",
-      "name_ar": "إنفيديا",
-      "yf_symbol": "NVDA",
-      "market": "US",
-      "status": "ACTIVE",
-      "filter_reasons": [],
-      "data_mode": "daily_plus_intraday",
-      "price": 134.85,
-      "change_pct": -1.33,
-      "rvol": 0.56,
-      "avg_vol_20": 249922825,
-      "avg_turnover": 33702094477.0,
-      "weighted_roc": -1.52,
-      "rsi": 42.6,
-      "ema21": 140.25,
-      "ema21_dist_pct": -3.85,
-      "macd_hist": 2.493,
-      "trend": "BEAR",
-      "mtf_bias": "ALIGNED_BEAR",
-      "strategies": [
-        "مراقبة عامة"
-      ],
-      "micro_scalp": {
-        "micro_scalp_active": false,
-        "micro_scalp_setup": "NONE",
-        "micro_vwap": 135.01,
-        "micro_rvol": 3.75,
-        "micro_stop": 134.17,
-        "micro_tp1": 135.39,
-        "micro_tp2": 136.01
-      },
-      "high_priority": false,
-      "timeframe": "15m",
-      "scalp_liquidity_score": 15.75,
-      "rs_rank": 22
     },
     {
       "symbol": "MARA",
