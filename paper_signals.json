@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31 23:30 UTC",
+  "updated_at": "2027-01-01 03:55 UTC",
   "signals": [
     {
       "symbol": "META",
@@ -11,7 +11,19 @@
       "tp1": 708.65,
       "tp2": 714.26,
       "rvol": 1.06,
-      "score": 66.32
+      "score": 66.33
+    },
+    {
+      "symbol": "DKNG",
+      "name_ar": "دراف كينغز",
+      "market": "US",
+      "price": 17.42,
+      "setup": "BOS_VWAP",
+      "stop": 17.25,
+      "tp1": 17.61,
+      "tp2": 17.79,
+      "rvol": 0.84,
+      "score": 53.3
     },
     {
       "symbol": "2222",
@@ -26,18 +38,6 @@
       "score": 53.28
     },
     {
-      "symbol": "DKNG",
-      "name_ar": "دراف كينغز",
-      "market": "US",
-      "price": 17.42,
-      "setup": "BOS_VWAP",
-      "stop": 17.25,
-      "tp1": 17.61,
-      "tp2": 17.79,
-      "rvol": 0.84,
-      "score": 53.28
-    },
-    {
       "symbol": "MSFT",
       "name_ar": "مايكروسوفت",
       "market": "US",
@@ -47,7 +47,7 @@
       "tp1": 458.82,
       "tp2": 460.65,
       "rvol": 0.59,
-      "score": 43.67
+      "score": 43.69
     },
     {
       "symbol": "SMCI",
@@ -59,7 +59,7 @@
       "tp1": 25.81,
       "tp2": 25.99,
       "rvol": 0.59,
-      "score": 41.45
+      "score": 41.47
     }
   ]
 }
